@@ -1,127 +1,166 @@
 <!doctype html>
 <html lang="ko">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>윤슬 — 빛의 인쇄</title>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#303e3a"><title>윤슬 · 오늘은 몇 번 튈까</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#111415;color:#e2e2da;font:14px system-ui,sans-serif}
-main{min-height:100svh;display:grid;align-content:center;justify-items:center;padding:24px 0}
-figure{width:min(76vw,49svh,470px);margin:0}
-header,footer{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
-header{border-bottom:1px solid #414645;padding-bottom:10px;margin-bottom:18px}
-h1{margin:0;font:normal clamp(24px,4vw,36px) Georgia,serif;letter-spacing:.12em}
-header span{color:#b8bdb7;font-size:12px;letter-spacing:.12em}
-.plate{position:relative;background:#181e20;box-shadow:0 8px 30px #0005;aspect-ratio:3/4}
-canvas{display:block;width:100%;height:100%}
-#slit{position:absolute;left:0;top:0;width:100%;height:40px;transform:translateY(-50%);border:0;padding:0;background:transparent;cursor:ns-resize;touch-action:none}
-#slit::before,#slit::after{content:"";position:absolute;top:19px;width:7px;height:2px;background:#f0e5c8}
-#slit::before{left:-9px}#slit::after{right:-9px}
-:focus-visible{outline:2px solid #dbd3bc;outline-offset:3px}
-footer{align-items:center;min-height:48px;font-size:12px;color:#b9bfba}
-footer button{background:none;border:0;border-bottom:1px solid;color:inherit;padding:4px;cursor:pointer}
-</style>
-<main><figure><header><h1>윤슬</h1><span>빛의 인쇄</span></header>
-<div class="plate"><canvas width="540" height="720" aria-label="은빛 반사 조각이 한 줄씩 쌓이는 인쇄판"></canvas>
-<button id="slit" aria-label="빛의 틈. 아래로 끌거나 아래 방향키를 누르세요"></button></div>
-<footer><span id="hint" role="status">빛의 틈을 아래로 끌어보세요</span><button id="reset" hidden>다시 시작</button></footer>
-</figure></main>
+*{box-sizing:border-box}body{margin:0;background:#293630;color:#faf3dc;font:14px system-ui,sans-serif}
+main{height:100svh;min-height:480px;position:relative;isolation:isolate;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+header{position:absolute;top:clamp(20px,5vh,58px);left:clamp(20px,5vw,86px);color:#253d39;pointer-events:none}
+h1{margin:.15em 0;font:500 clamp(27px,4vw,54px)/1.22 Georgia,"Batang",serif;letter-spacing:-.075em}header small{font-weight:650;letter-spacing:.25em}
+button{font:inherit;cursor:pointer;color:inherit}button:focus-visible,canvas:focus-visible{outline:2px solid #ffc96d;outline-offset:-3px}
+#sound{position:absolute;right:clamp(16px,4vw,60px);top:5vh;border:1px solid #34494370;border-radius:20px;background:#fff4d955;color:#263b38;padding:7px 12px}
+footer{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(94%,560px);text-align:center;pointer-events:none}
+#status{margin:0 0 8px;text-shadow:0 2px 5px #000;font-size:clamp(12px,2.5vw,15px)}
+#shore{display:flex;justify-content:center;gap:12px}
+.stone{pointer-events:auto;border:1px solid transparent;background:#1a2828a8;border-radius:14px;padding:7px 15px;display:flex;align-items:center;gap:9px;touch-action:none;user-select:none}
+.stone[aria-pressed=true]{border-color:#d6bc81;background:#253530}.stone i{display:block;width:36px;height:15px;border-radius:60% 45% 50% 40%;background:linear-gradient(165deg,#d1c1a2,#887c68 48%,#4c4b41 85%);box-shadow:inset 1px 2px 1px #ddd1ad80,1px 3px 3px #101a1b;transform:rotate(-12deg)}
+.stone[data-kind=round] i{width:25px;height:23px;border-radius:47% 60% 48% 50%;background:linear-gradient(145deg,#abb6a4,#6c786c 48%,#434f48)}
+@media(max-width:500px){header{top:22px}#sound{top:18px}.stone{padding:8px 12px}}
+</style></head>
+<body><main><canvas tabindex="0" aria-label="물수제비 던지기. 돌을 골라 물 쪽으로 밀거나 방향키로 방향과 세기를 정하고 스페이스로 던지세요."></canvas>
+<header><small>윤슬</small><h1>오늘은 몇 번 튈까</h1></header>
+<button id="sound" aria-pressed="true">소리 켜짐</button>
+<footer><p id="status" role="status">돌 하나를 골라 물 위로 밀어 던져보세요.</p>
+<div id="shore"><button class="stone" data-kind="flat" aria-pressed="true"><i></i>납작한 돌</button><button class="stone" data-kind="round" aria-pressed="false"><i></i>둥근 돌</button></div></footer></main>
 <script>
-const canvas = document.querySelector('canvas');
-const ctx = canvas.getContext('2d');
-const slit = document.querySelector('#slit');
-const reset = document.querySelector('#reset');
-const hint = document.querySelector('#hint');
-const {width, height} = canvas;
-const row = ctx.createImageData(width, 1);
-let printed = 0, pointer = null, previousTime = 0, grip = 0, frame = 0;
-
-// Curved, broken reflections drift through the slit independently of the hand.
-function expose(y, seconds, live) {
-  const t = seconds * 1.5;
-  for (let x = 0; x < width; x++) {
-    const u = x / width;
-    const bend = Math.sin(u * 9 - t * .7) + .45 * Math.sin(u * 21 + t * .36);
-    const crest = Math.max(0, Math.cos(u * 123 + bend * 5 + t));
-    const patch = .5 + .5 * Math.sin(u * 17 + bend * 2 - t);
-    const glint = crest ** 5 * (.08 + .92 * patch ** 2);
-    const grain = ((x * 37 + y * 71 + x * y % 53) % 23) / 9;
-    const light = glint * (live ? 227 : 192) + grain;
-    const i = x * 4;
-    row.data[i] = 24 + light;
-    row.data[i+1] = 30 + light;
-    row.data[i+2] = 32 + light * .96;
-    row.data[i+3] = 255;
+'use strict';
+const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d');
+const statusText=document.querySelector('#status'), soundButton=document.querySelector('#sound');
+const stones=[...document.querySelectorAll('.stone')];
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+let seed=7921;
+function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+const flecks=Array.from({length:540},()=>[random(),random(),random(),random()]);
+const gravel=Array.from({length:125},()=>[random(),random(),random()]);
+let width,height,kind='flat',sound=true,audio,gesture=null,flight=null,throws=0,rings=[],aim=.65,power=.55;
+function resize(){
+  const rect=canvas.getBoundingClientRect(), ratio=Math.min(devicePixelRatio||1,2);
+  width=rect.width;height=rect.height;canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+}
+new ResizeObserver(resize).observe(canvas);resize();
+function oval(x,y,rx,ry,color,angle=0){
+  ctx.beginPath();ctx.ellipse(x,y,rx,ry,angle,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+}
+function bank(base,amplitude,phase,color){
+  ctx.beginPath();ctx.moveTo(0,height);
+  for(let i=0;i<=100;i++){const u=i/100;ctx.lineTo(u*width,height*(base+amplitude*(Math.sin(u*11+phase)+.4*Math.sin(u*25+phase))));}
+  ctx.lineTo(width,height);ctx.fillStyle=color;ctx.fill();
+}
+function landscape(t){
+  const grad=ctx.createLinearGradient(0,0,0,height);
+  for(const [v,c] of [[0,'#a8bfbc'],[.24,'#f3d6a5'],[.32,'#edcd9b'],[.34,'#aaa991'],[.57,'#80968c'],[.86,'#405e59'],[1,'#354c47']])grad.addColorStop(v,c);
+  ctx.fillStyle=grad;ctx.fillRect(0,0,width,height);
+  const sunX=width*.67,sunY=height*.215;
+  const glow=ctx.createRadialGradient(sunX,sunY,0,sunX,sunY,height*.2);
+  glow.addColorStop(0,'#ffecc4bc');glow.addColorStop(1,'#ffe6b400');
+  ctx.fillStyle=glow;ctx.fillRect(0,0,width,height*.34);
+  oval(sunX,sunY,height*.032,height*.032,'#fff0c7');
+  bank(.275,.021,2,'#a7afa0');bank(.297,.010,4,'#7c9184');
+  ctx.fillStyle=grad;ctx.fillRect(0,height*.316,width,height*.684);
+  for(const [u,v,s,p] of flecks){
+    const y=.32+v*.56, x=u+.004*Math.sin(t*.55+p*7);
+    const light=Math.abs(x-.67)<(.026+.16*v)*(.45+s);
+    ctx.fillStyle=light?'rgba(255,227,155,'+(.22+.48*(.5+.5*Math.sin(t*1.8+p*24)))+')':'rgba(44,75,72,.20)';
+    ctx.fillRect(x*width,y*height,(1+v*8+s*6)*width/900+.7,.55+v*.85);
   }
-  ctx.putImageData(row, 0, y);
-}
-function clearLive() {
-  ctx.fillStyle = '#181e20';
-  ctx.fillRect(0, printed, width, 5);
-}
-function preview(now) {
-  if (printed >= height) return;
-  for (let i = 0; i < Math.min(5, height - printed); i++) expose(printed+i, now/1000, true);
-  frame = requestAnimationFrame(preview);
-}
-function advance(target, now) {
-  const end = Math.min(height, Math.max(printed, Math.round(target)));
-  const start = printed;
-  for (; printed < end; printed++) {
-    const portion = (printed - start + 1) / (end - start);
-    expose(printed, (previousTime + portion * (now - previousTime))/1000, false);
+  bank(.858,.016,2,'#596054');bank(.876,.014,2,'#394840');
+  for(const [x,y,s] of gravel)oval(x*width,(.895+y*.105)*height,1+s*5,.7+s*2,s>.5?'#536054':'#2e3e37');
+  for(let i=0;i<29;i++){
+    const side=i%2, root=(side?1:-.02)+(side?-1:1)*(i%13)*.005;
+    const topX=(root+(side?-.046:.036)*Math.sin(i+1))*width,topY=(.70+.10*Math.sin(i*2))*height;
+    ctx.strokeStyle='#374a3e';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(root*width,height*.91);
+    ctx.quadraticCurveTo(root*width,height*.81,topX,topY);ctx.stroke();oval(topX,topY,2,6+i%4,'#635f45',.24*Math.sin(i));
   }
-  previousTime = now;
-  slit.style.top = (100 * printed / height) + '%';
-  if (printed === height) {
-    cancelAnimationFrame(frame);
-    slit.hidden = true;
-    reset.hidden = false;
-    reset.focus({preventScroll:true});
-    hint.textContent = '인쇄가 끝났습니다';
-  } else if (printed > 0) hint.textContent = '잠시 멈춰 빛의 결을 바꿔보세요';
 }
-function position(event) {
-  const bounds = canvas.getBoundingClientRect();
-  return (event.clientY - bounds.top) * height / bounds.height;
+function wakeAudio(){
+  if(!sound)return;
+  try{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){audio??=new Audio();if(audio.state==='suspended')audio.resume().catch(()=>{});}}catch{}
 }
-slit.onpointerdown = event => {
-  if (pointer !== null || event.button !== 0) return;
-  pointer = event.pointerId;
-  grip = position(event) - printed;
-  previousTime = performance.now();
-  slit.setPointerCapture(pointer);
-};
-function move(event) {
-  if (event.pointerId !== pointer || printed === height) return;
-  const now = performance.now();
-  // Keep a pause as a seam, rather than spreading its time across the next stroke.
-  previousTime = Math.max(previousTime, now - 80);
-  advance(position(event) - grip, now);
+function plop(round,bounce){
+  if(!sound||!audio||audio.state!=='running')return;
+  const osc=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime;
+  osc.frequency.setValueAtTime((round?310:510)+bounce*15,now);osc.frequency.exponentialRampToValueAtTime(round?70:110,now+.12);
+  gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.12/(1+bounce*.15),now+.008);gain.gain.exponentialRampToValueAtTime(.0001,now+.18);
+  osc.connect(gain);gain.connect(audio.destination);osc.start(now);osc.stop(now+.19);
 }
-slit.onpointermove = move;
-slit.onpointerup = event => { move(event); if (event.pointerId === pointer) pointer = null; };
-slit.onlostpointercapture = slit.onpointercancel = event => {
-  if (event.pointerId === pointer) pointer = null;
+soundButton.onclick=()=>{sound=!sound;soundButton.textContent=sound?'소리 켜짐':'소리 꺼짐';soundButton.setAttribute('aria-pressed',String(sound));wakeAudio()};
+function skipCount(type,strength,first){
+  return Math.max(first?2:1,1+Math.floor(clamp(strength,0,1)*(type==='flat'?6:3))+(type==='flat'&&strength>.14?1:0));
+}
+function launch(strength,direction){
+  if(flight)return;
+  const count=skipCount(kind,strength,throws===0);
+  flight={kind,count,hit:0,age:0,startX:.50,startY:.815,dx:direction*.15,dy:-.112-strength*.032,duration:.42+strength*.12};
+  throws++;statusText.textContent='';wakeAudio();
+}
+function impact(f){
+  f.startX+=f.dx;f.startY+=f.dy;f.hit++;
+  const golden=Math.abs(f.startX-.67)<.042+.14*(f.startY-.32);
+  rings.push({x:f.startX,y:f.startY,age:0,golden,size:(f.kind==='round'?1.55:1)/(1+f.hit*.07)});
+  plop(f.kind==='round',f.hit);
+  if(f.hit===f.count){statusText.textContent=f.count+'번 튀었어요. 다른 돌도 던져보세요.';flight=null;return;}
+  f.dx*=.69;f.dy*=.69;f.duration*=.83;
+}
+function paintRings(){
+  for(const r of rings){
+    const x=r.x*width,y=r.y*height,R=(4+42*r.age)*r.size;
+    ctx.strokeStyle=r.golden?'rgba(255,231,159,'+(1-r.age/1.65)+')':'rgba(219,231,211,'+(.78*(1-r.age/1.65))+')';
+    ctx.lineWidth=r.golden?2:1.4;ctx.beginPath();ctx.ellipse(x,y,R,R*.21,0,0,7);ctx.stroke();
+    if(r.age<.34){for(let i=-2;i<=2;i++){const a=r.age/.34;oval(x+i*a*15*r.size,y-Math.sin(a*Math.PI)*(12-Math.abs(i)*2)*r.size,1.6,2,r.golden?'#ffe8a5':'#d3dfcf');}}
+  }
+}
+function render(now){
+  const dt=Math.min(.06,(now-last)/1000);last=now;
+  for(const r of rings)r.age+=dt;rings=rings.filter(r=>r.age<1.65);
+  if(flight){flight.age+=dt;if(flight.age>=flight.duration){flight.age-=flight.duration;impact(flight);}}
+  landscape(now/1000);paintRings();
+  if(flight){
+    const f=flight,p=f.age/f.duration,x=(f.startX+f.dx*p)*width,y=(f.startY+f.dy*p)*height;
+    const arc=Math.sin(Math.PI*p)*height*.115*Math.pow(.69,f.hit);
+    oval(x,y,6,1.8,'#354d4980');oval(x,y-arc,Math.max(3,9-f.hit),f.kind==='flat'?3:5,'#444b41',Math.sin(p*9)*.4);
+  }
+  if(gesture){const g=gesture;ctx.strokeStyle='#ffedc6aa';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(g.x,g.y);ctx.lineTo(g.cx,g.cy);ctx.stroke();}
+  requestAnimationFrame(render);
+}
+function select(type){kind=type;for(const b of stones)b.setAttribute('aria-pressed',String(b.dataset.kind===type));}
+function point(e){const b=canvas.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top];}
+function down(e){
+  if(flight||gesture||e.button!==0)return;
+  if(e.currentTarget.dataset.kind)select(e.currentTarget.dataset.kind);
+  wakeAudio();const [x,y]=point(e);
+  gesture={id:e.pointerId,x,y,cx:x,cy:y,samples:[[x,y,e.timeStamp]]};e.currentTarget.setPointerCapture(e.pointerId);
+}
+function move(e){
+  if(!gesture||gesture.id!==e.pointerId)return;
+  const [x,y]=point(e);gesture.cx=x;gesture.cy=y;
+  gesture.samples.push([x,y,e.timeStamp]);while(gesture.samples.length>2&&gesture.samples[1][2]<e.timeStamp-120)gesture.samples.shift();
+}
+function up(e){
+  if(!gesture||e.pointerId!==gesture.id)return;
+  move(e);const g=gesture;gesture=null;
+  const dx=g.cx-g.x,dy=g.y-g.cy;
+  if(dy<12)return;
+  const [x,y,time]=g.samples[0];
+  const speed=Math.hypot(g.cx-x,g.cy-y)/Math.max(16,e.timeStamp-time);
+  launch(clamp(speed*650/height,0,1),clamp(dx/Math.max(dy,20),-1,1));
+}
+for(const target of [canvas,...stones]){
+  target.onpointerdown=down;target.onpointermove=move;target.onpointerup=up;
+  target.onlostpointercapture=target.onpointercancel=e=>{if(gesture?.id===e.pointerId)gesture=null};
+}
+for(const b of stones)b.onclick=()=>{if(!flight)select(b.dataset.kind)};
+canvas.onkeydown=e=>{
+  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','Enter'].includes(e.key))return;
+  e.preventDefault();if(flight)return;
+  if(e.key===' '||e.key==='Enter'){launch(power,aim);return;}
+  if(e.key==='ArrowLeft')aim=clamp(aim-.2,-1,1);
+  if(e.key==='ArrowRight')aim=clamp(aim+.2,-1,1);
+  if(e.key==='ArrowUp')power=clamp(power+.1,0,1);
+  if(e.key==='ArrowDown')power=clamp(power-.1,0,1);
+  statusText.textContent='방향 '+(Math.abs(aim)<.1?'정면':aim<0?'왼쪽':'오른쪽')+' · 세기 '+Math.round(power*100)+'% · 스페이스로 던지기';
 };
-slit.onkeydown = event => {
-  if (!['ArrowDown','Enter',' '].includes(event.key)) return;
-  event.preventDefault();
-  const now = performance.now();
-  previousTime = now - 16;
-  advance(printed + 8, now);
-};
-reset.onclick = () => {
-  printed = 0;
-  pointer = null;
-  ctx.clearRect(0,0,width,height);
-  clearLive();
-  slit.style.top = '0';
-  slit.hidden = false;
-  reset.hidden = true;
-  hint.textContent = '빛의 틈을 아래로 끌어보세요';
-  slit.focus({preventScroll:true});
-  frame = requestAnimationFrame(preview);
-};
-frame = requestAnimationFrame(preview);
-</script></html>
+let last=performance.now();requestAnimationFrame(render);
+</script></body></html>

@@ -4,17 +4,34 @@
 .note,.print{position:absolute;color:#25251e;box-shadow:2px 4px 8px #28231844}.note{padding:clamp(9px,2vw,24px);transform:rotate(var(--a));width:30%;background:#f0e6c9}.note small,.print small{letter-spacing:.08em;font-size:clamp(9px,1.2vw,13px)}.note h2{font:800 clamp(17px,3.6vw,48px)/1.13 Batang,serif;margin:.25em 0}.note p{margin:6px 0;font-size:clamp(10px,1.7vw,18px)}.lost{left:5%;top:13%;--a:-5deg;background:#d6daa5}.lost:after{content:"";display:block;height:24px;border-top:1px dashed;background:repeating-linear-gradient(90deg,transparent 0 12%,#88886e 12% 12.5%)}.repair{left:38%;top:44%;--a:4deg;background:#d2dbd8}.choir{left:66%;top:12%;--a:2deg;background:#e9be99}.choir h2{border-block:4px double}.print{appearance:none;text-align:left;cursor:pointer;font:inherit;border:0;border-top:5px solid currentColor;background:#eee6cf;width:32%;height:52%;padding:1.8%;left:var(--x);top:var(--y);transform:rotate(var(--r));display:flex;flex-direction:column;align-items:stretch;overflow:hidden;animation:land .20s ease-out}.print b{font:900 clamp(19px,3.5vw,45px)/1.05 Batang,serif;letter-spacing:-.08em}.arrow{color:#b13a22;font:900 clamp(45px,8vw,108px)/.96 Georgia,serif;letter-spacing:-.1em;white-space:nowrap}.print small:last-child{margin-top:auto;border-top:1px solid;padding-top:3px}.print:nth-of-type(3n){background:#e7c9ad}.print:focus-visible,.press:focus-visible,a:focus-visible{outline:3px solid #fba857;outline-offset:-4px}
 @keyframes land{from{translate:0 -24px;rotate:-5deg;opacity:.2}}@media(prefers-reduced-motion:reduce){.print{animation:none}}
 footer{align-items:stretch}.press{background:#ebd9ad;color:#23231d;border:0;border-bottom:4px solid #ad9061;padding:9px 16px;font:700 15px system-ui;cursor:pointer;touch-action:none;user-select:none}.press[aria-pressed=true]{background:#d95736;border-bottom-color:#983f2e}output{align-self:center;text-align:right;font-variant-numeric:tabular-nums}.hint{margin:9px 0 0;color:#dbd2be;font-size:14px}
-</style></head><body><main><header><h1>호외!</h1><a href="../../">아카이브</a></header>
+
+:root{--paper:#f5f0e5;--ink:#252621;--wine:#7c343a}
+body{background:var(--paper);color:var(--ink)}
+main{max-width:1180px;padding-top:clamp(18px,4vh,40px)}
+header{align-items:baseline;border-top:3px solid var(--ink);border-bottom:1px solid var(--ink);padding:12px 2px}
+h1{display:flex;align-items:baseline;gap:.4em;font-size:clamp(30px,4vw,52px)}
+h1 em{font:italic 400 clamp(27px,5vw,68px)/1 Georgia,serif;letter-spacing:-.065em;color:var(--wine)}
+.wall{background:#e6dfd0;background-image:repeating-linear-gradient(90deg,transparent 0 4px,#63533405 5px);box-shadow:inset 0 0 0 1px #bcb3a4;height:clamp(395px,59svh,640px);margin:18px 0}
+.note,.print{box-shadow:1px 3px 6px #33271420}
+.note{width:28%;padding:clamp(10px,1.8vw,23px);color:#373b30}.note h2{font:500 clamp(19px,2.9vw,40px)/1.22 Batang,serif;letter-spacing:-.055em}.note small{font-size:clamp(9px,1vw,12px)}.note p{font:400 clamp(11px,1.35vw,16px)/1.65 Batang,serif}
+.lost{left:3%;top:10%;background:#eff0df;--a:-3deg}.lost:after{display:none}.engraving{width:32%;height:auto;float:right;color:#606d50}
+.repair{left:38%;top:59%;background:#f6edda;--a:2deg;border-block:3px double #a08c70}
+.choir{left:69%;top:19%;background:#f3e6dc;--a:-2deg}.choir h2{border:0;font-style:italic}
+.print{height:46%;width:30%;background:#f8f2e4;border:1px solid #c3b7a1;border-top:3px double var(--wine);padding:1.6%;color:#36292b}
+.print:nth-of-type(3n){background:#eee5d5}.arrow{color:var(--wine);font-weight:400;font-style:italic;font-size:clamp(38px,6vw,82px)}
+.print b{font-size:clamp(17px,2.8vw,36px);line-height:1.16}.press{background:var(--wine);color:#fff5e3;border:0;padding:12px 20px}.press[aria-pressed=true]{background:#54242a}
+.hint{color:#5b554c}.print small:last-child{font-size:clamp(8px,.95vw,12px)}
+</style></head><body><main><header><h1><em lang="en">Extra!</em> 호외</h1><a href="../../">아카이브</a></header>
 <section class="wall" id="wall" aria-label="동네 게시판">
-<div class="note lost"><small>찾습니다</small><h2>연두색<br>주머니</h2><p>엄마의 보청기가 들어 있어요.<br>시장 입구 보관소</p></div>
-<div class="note repair"><small>우산 수선</small><h2>살 하나가<br>부러져도</h2><p>목요일 오후 · 철물점 앞</p></div>
-<div class="note choir"><small>주민 모집</small><h2>저녁<br>합창단</h2><p>악보를 몰라도 됩니다.</p></div>
+<div class="note lost"><small>꽃집에서</small><svg class="engraving" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.1"><path d="M40 95Q60 59 54 36M42 91Q36 66 26 56M46 78Q66 71 76 55M46 78Q61 57 76 55Q68 73 46 78M51 57Q34 52 32 39Q47 44 51 57"/><g transform="translate(54 28)"><ellipse cy="-10" rx="2.6" ry="9" transform="rotate(0)"/><ellipse cy="-10" rx="2.6" ry="9" transform="rotate(27.692307692307693)"/><ellipse cy="-10" rx="2.6" ry="9" transform="rotate(55.38461538461539)"/><ellipse cy="-10" rx="2.6" ry="9" transform="rotate(83.07692307692308)"/><ellipse cy="-10" rx="2.6" ry="9" transform="rotate(110.76923076923077)"/><ellipse cy="-10" rx="2.6" ry="9" transform="rotate(138.46153846153845)"/><ellipse cy="-10" rx="2.6" ry="9" transform="rotate(166.15384615384616)"/><ellipse cy="-10" rx="2.6" ry="9" transform="rotate(193.84615384615384)"/><ellipse cy="-10" rx="2.6" ry="9" transform="rotate(221.53846153846155)"/><ellipse cy="-10" rx="2.6" ry="9" transform="rotate(249.23076923076923)"/><ellipse cy="-10" rx="2.6" ry="9" transform="rotate(276.9230769230769)"/><ellipse cy="-10" rx="2.6" ry="9" transform="rotate(304.61538461538464)"/><ellipse cy="-10" rx="2.6" ry="9" transform="rotate(332.3076923076923)"/><circle r="4"/></g></g></svg><h2>한 송이<br>남겨 둡니다</h2><p>문 닫은 뒤에도 가져가세요.<br>오늘은 흰 국화입니다.</p></div>
+<div class="note repair"><small>목요일 저녁 · 이층 창가</small><h2>음이 틀려도</h2><p>피아노를 다시 배웁니다.<br>창을 열어 두어도 될까요?</p></div>
+<div class="note choir"><small>작은 우체함</small><h2>답장은<br>천천히</h2><p>지난봄에 빌려주신 시집,<br>마지막 장을 아껴 읽고 있어요.</p></div>
 </section><footer><button id="press" class="press" aria-pressed="false">AI 윤전기 · 길게 누르기</button><output id="count">제보 1건 · 인쇄 0장</output></footer>
-<p class="hint" id="hint">오늘 막차는 약국 앞에서 섭니다. 윤전기를 눌러 동네에 알리세요.</p></main>
+<p class="hint" id="hint">오늘 막차는 약국 앞에서 섭니다. 빈자리에 안내 한 장을 붙여 주세요.</p></main>
 <script>
 const wall=document.querySelector('#wall'),press=document.querySelector('#press'),count=document.querySelector('#count'),hint=document.querySelector('#hint');
 const headlines=['막차 타는 곳 변경','오늘 밤, 약국 앞으로','시장 앞 막차 이전','마지막 버스는 이쪽','막차 정류장 안내','귀갓길 승차 위치'];
-const placement=[[37,1,2],[4,52,-3],[66,47,4],[6,12,-4],[39,46,3],[66,7,-2],[19,23,5],[49,29,-6],[2,42,4],[68,36,-5],[30,3,-4],[37,40,2]];
+const placement=[[36,5,0],[4,52,-3],[66,47,4],[6,12,-4],[39,46,3],[66,7,-2],[19,23,5],[49,29,-6],[2,42,4],[68,36,-5],[30,3,-4],[37,40,2]];
 let total=0,held=false,timer=0,run=0;
 function printOne(){
  const n=total++, [x,y,r]=placement[n%placement.length];
@@ -22,12 +39,12 @@ function printOne(){
  sheet.style.setProperty('--x',x+'%');sheet.style.setProperty('--y',y+'%');sheet.style.setProperty('--r',r+'deg');
  const head=headlines[n%headlines.length];sheet.setAttribute('aria-label',head+' 전단 걷기');
  sheet.innerHTML='<small>교통 속보 · 제 '+String(total).padStart(3,'0')+'호</small><span class="arrow">07↗</span><b>'+head+'</b><small>막차 → 약국 앞　/　배차실 제공</small>';
- sheet.onclick=()=>{sheet.remove();hint.textContent='전단을 한 장 걷었습니다. 아래에 무엇이 남았나요?';};
+ sheet.onclick=()=>{sheet.remove();hint.textContent='전단 한 장을 걷었습니다.';};
  wall.append(sheet);const layers=wall.querySelectorAll('.print');if(layers.length>48)layers[0].remove();
  count.textContent='제보 1건 · 인쇄 '+total+'장';
- hint.textContent=n===0?'첫 속보가 붙었습니다. 계속 누르면 같은 제보가 다른 제목으로 인쇄됩니다.':'손을 떼면 멈춥니다. 붙은 전단을 눌러 한 장씩 걷어보세요.';
+ hint.textContent=n===0?'이제 막차 탈 곳을 알 수 있습니다.':'손을 떼면 멈춥니다. 붙은 전단을 눌러 한 장씩 걷어보세요.';
 }
-function tick(){if(!held)return;printOne();run++;timer=setTimeout(tick,Math.max(190,730-run*60))}
+function tick(){if(!held)return;printOne();run++;timer=setTimeout(tick,run===1?1550:Math.max(190,850-run*64))}
 function start(){if(held)return;held=true;run=0;press.setAttribute('aria-pressed','true');tick()}
 function stop(){held=false;clearTimeout(timer);press.setAttribute('aria-pressed','false')}
 press.onpointerdown=e=>{if(!e.isPrimary||e.button!==0)return;press.setPointerCapture(e.pointerId);start()};

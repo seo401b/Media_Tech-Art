@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111b29"><title>막차 창가</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101823;color:#efe0c8;font:14px system-ui,sans-serif}main{position:relative;height:100svh;min-height:320px;overflow:hidden;background:#182331}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+header,footer{position:absolute;pointer-events:none;left:clamp(22px,5vw,80px)}header{top:6%;text-shadow:0 2px 12px #172030}h1{font:500 clamp(30px,4vw,62px)/1.2 Batang,serif;letter-spacing:-.07em;margin:0}footer{bottom:6%;font-size:13px;color:#e5d8c6}a{position:absolute;right:5%;top:6%;color:#e5d8c6;text-decoration:none;font-size:13px;padding:8px;background:#17233299;border-radius:4px}canvas:focus-visible{outline:2px solid #ecc084;outline-offset:-5px}
+</style></head><body><main><canvas tabindex="0" aria-label="밤버스 창문. 손으로 쓸거나 방향키로 유리를 닦아보세요."></canvas><header><h1>막차 창가</h1></header><a href="../../">갤러리</a><footer>김 서린 창을 천천히 닦아보세요.</footer></main>
+<script>
+const canvas=document.querySelector('canvas'),c=canvas.getContext('2d');
+const mist=document.createElement('canvas'),m=mist.getContext('2d');
+const hint=document.querySelector('footer');
+let W,H,scale,distance=0,time=0,speed=82,stop=900,wait=0,stopNumber=0,bike=275;
+let passedStop=null,waitingRider=false;
+let strokes=[],active=null,keyX=.48,keyY=.53;
+const seed=Math.floor(Math.random()*1000000);
+function noise(n){const v=Math.sin(n*127.1+seed*.79)*43758.5453;return v-Math.floor(v)}
+function resize(){
+ const b=canvas.getBoundingClientRect(),ratio=Math.min(1.6,devicePixelRatio||1);
+ canvas.width=Math.round(b.width*ratio);canvas.height=Math.round(b.height*ratio);
+ scale=Math.min(b.height/560,b.width/430);W=b.width/scale;H=b.height/scale;
+ c.setTransform(scale*ratio,0,0,scale*ratio,0,0);
+ mist.width=Math.ceil(W*.29);mist.height=Math.ceil(H*.29);
+}
+new ResizeObserver(resize).observe(canvas);resize();
+function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+function line(x,y,X,Y,color,width=1){c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.strokeStyle=color;c.lineWidth=width;c.stroke()}
+function circle(x,y,r,color){c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=color;c.fill()}
+function glow(x,y,r,color){const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent');rect(x-r,y-r,r*2,r*2,g)}
+const signs=['은하분식','동네서점','달빛세탁','한빛약국','서울사진관','별다방','정다운 빵집'];
+const walls=['#394653','#53505a','#464755','#405059','#665452'];
+function block(i,x,y){
+ const n=noise(i), level=Math.floor(i/6), residential=noise(level+670)>.54;
+ const tall=92+Math.floor(noise(i+82)*5)*23;
+ rect(x,y-tall,139,tall,walls[Math.floor(n*walls.length)]);
+ rect(x-2,y-tall-4,143,5,'#283341');
+ for(let j=0;j<4;j++)for(let k=0;k<Math.floor((tall-46)/26);k++){
+ const wx=x+9+j*32,wy=y-tall+10+k*26;
+ rect(wx,wy,21,15,noise(i*41+j*5+k)>.62?'#c6a276':'#263440');rect(wx+10,wy,2,15,'#48515a');
+ }
+ const open=!residential&&n>.19;
+ if(open){
+ const tint=['#e6aa72','#d0bc87','#a5bab1'][Math.floor(noise(i+62)*3)];
+ rect(x+3,y-48,131,15,tint);c.fillStyle='#433a39';c.font='bold 11px sans-serif';c.textAlign='center';c.fillText(signs[Math.floor(noise(i+95)*signs.length)],x+68,y-37);
+ rect(x+7,y-31,121,30,'#b08161');
+ for(let j=0;j<4;j++){rect(x+10+j*30,y-30,25,22,'#d6ac7b');rect(x+12+j*30,y-19,18,2,'#91775f')}
+ glow(x+66,y-19,69,'rgba(240,165,89,.12)');
+ }else{rect(x+8,y-40,85,40,'#37434a');for(let j=0;j<8;j++)rect(x+9,y-38+j*5,83,1,'#536069');rect(x+103,y-38,22,38,'#28353d')}
+ if(i%7===3){const px=x+72+12*Math.sin(time*.36+i);circle(px,y-20,3,'#252933');line(px,y-16,px+1,y-6,'#343445',6);line(px,y-7,px-2,y,'#242b36',2)}
+}
+function cyclist(x,y){
+ const ink='#202b39';for(const dx of [-11,11]){c.beginPath();c.arc(x+dx,y,7,0,7);c.strokeStyle='#adb1ac';c.lineWidth=1.4;c.stroke()}
+ line(x-11,y,x-4,y-10,ink,2);line(x-4,y-10,x+2,y,ink,2);line(x+2,y,x+9,y-13,ink,2);line(x+9,y-13,x+11,y,ink,2);
+ circle(x+1,y-24,3.6,'#b79c85');line(x,y-20,x-5,y-12,'#b66d4c',6);line(x-4,y-12,x+Math.sin(time*6)*4,y-2,ink,3);line(x,y-18,x+9,y-13,ink,2);
+ circle(x+12,y-12,2,'#ffe7b0');
+}
+function street(){
+ const y=H*.67;
+ const sky=c.createLinearGradient(0,0,0,y);sky.addColorStop(0,'#172641');sky.addColorStop(1,'#9b8584');rect(0,0,W,H,sky);
+ const far=distance*.25;
+ for(let i=Math.floor(far/97);i<(far+W)/97+1;i++){const x=i*97-far,h=105+noise(i+410)*145;rect(x,y-h,88,h,'#38485b');for(let j=0;j<24;j++)if(noise(i*31+j)>.55)rect(x+6+j%5*16,y-h+8+Math.floor(j/5)*17,6,4,'#aa9e8c')}
+ rect(0,y,W,H-y,'#343b49');
+ for(let i=Math.floor(distance/148);i<(distance+W)/148;i++)block(i,i*148-distance,y);
+ rect(0,y,W,10,'#697079');rect(0,y+10,W,3,'#ac9885');
+ for(let i=Math.floor(distance/360);i<(distance+W)/360+1;i++){
+ const x=i*360-distance+24;line(x,y+12,x,y-106,'#303946',3);line(x,y-106,x+23,y-106,'#303946',3);rect(x+14,y-105,12,3,'#ffe0a2');glow(x+20,y-102,48,'rgba(255,207,138,.25)');
+ rect(x,y+52,44,2,'#a69683');}
+ for(const landmark of [passedStop,stop]){
+ if(landmark===null)continue;
+ const sx=landmark-distance+W*.56;
+ rect(sx,y-80,3,81,'#343941');rect(sx-5,y-91,14,21,'#24303c');circle(sx+2,y-84,3.5,(landmark===stop&&(wait>0||stop-distance<350))?'#ff775e':'#97c3a3');
+ if(landmark===stop && stopNumber%3===1 && (wait<=0||wait>9)){
+ circle(sx-17,y-20,3.5,'#bba38d');line(sx-17,y-16,sx-17,y-6,'#51434c',7);line(sx-17,y-7,sx-19,y,'#242e3a',3);
+ }
+ }
+ cyclist(bike-distance+W*.48,y+18);
+}
+function drive(dt){
+ time+=dt;bike+=38*dt;
+ if(wait>0){wait-=dt;if(wait<=0){passedStop=stop;stopNumber++;stop=distance+1350+noise(stopNumber+760)*750;waitingRider=true;}return}
+ if(waitingRider && bike-distance+W*.48 < -25){
+ const lead=(stop-distance)*.54-120;
+ if(lead>W*.52+30){bike=distance+lead;waitingRider=false;}
+ }
+ speed=Math.min(82,speed+dt*27,Math.sqrt(2*27*Math.max(0,stop-distance)));
+ distance+=speed*dt;
+ if(stop-distance<1){distance=stop;speed=0;wait=12;}
+}
+function wipe(x,y,px=x,py=y){
+ strokes.push({x,y,px,py,t:time});if(strokes.length>1800)strokes.shift();hint.hidden=true;
+}
+function coords(e){const b=canvas.getBoundingClientRect();return [(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height]}
+canvas.onpointerdown=e=>{if(active||e.button!==0)return;const [x,y]=coords(e);active={id:e.pointerId,x,y};canvas.setPointerCapture(e.pointerId);wipe(x,y)};
+canvas.onpointermove=e=>{if(active?.id!==e.pointerId)return;const [x,y]=coords(e);wipe(x,y,active.x,active.y);active.x=x;active.y=y};
+canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>{if(active?.id===e.pointerId)active=null};
+canvas.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))return;e.preventDefault();const px=keyX,py=keyY;keyX=Math.max(0,Math.min(1,keyX+({'ArrowRight':.035,'ArrowLeft':-.035}[e.key]||0)));keyY=Math.max(0,Math.min(1,keyY+({'ArrowDown':.035,'ArrowUp':-.035}[e.key]||0)));wipe(keyX,keyY,px,py)};
+function glass(){
+ const w=mist.width,h=mist.height;
+ m.globalCompositeOperation='source-over';m.globalAlpha=1;m.clearRect(0,0,w,h);
+ m.drawImage(canvas,0,0,w,h);m.fillStyle='rgba(135,156,165,.49)';m.fillRect(0,0,w,h);
+ m.globalCompositeOperation='destination-out';m.lineCap='round';
+ while(strokes.length&&time-strokes[0].t>24)strokes.shift();
+ for(const s of strokes){const fade=Math.min(1,(24-time+s.t)/9);m.globalAlpha=Math.max(0,fade);m.lineWidth=10+13*fade;
+ m.beginPath();m.moveTo(s.px*w,s.py*h);m.lineTo(s.x*w+.01,s.y*h+.01);m.stroke()}
+ c.save();c.filter='blur(4px)';c.drawImage(mist,-1,-1,W+2,H+2);c.restore();
+ // Interior reflections stay on the glass, including the cleaned patches.
+ for(let j=0;j<3;j++){const x=W*(.28+j*.29),y=H*.12;line(x,0,x,y,'#dfd4bd25',3);c.beginPath();c.moveTo(x,y);c.lineTo(x-12,y+23);c.lineTo(x+12,y+23);c.closePath();c.strokeStyle='#e3dcc02d';c.lineWidth=4;c.stroke()}
+ const edge=c.createLinearGradient(0,0,0,H);edge.addColorStop(0,'#0913208c');edge.addColorStop(.25,'transparent');edge.addColorStop(.73,'transparent');edge.addColorStop(1,'#08101be8');rect(0,0,W,H,edge);
+ rect(0,H*.91,W,5,'#1c2932');rect(0,H*.91+5,W,2,'#596065');rect(0,H*.91+7,W,H*.09,'#19232d');
+}
+let last=performance.now();
+function frame(now){drive(Math.max(0,Math.min(.08,(now-last)/1000)));last=now;street();glass();requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script></body></html>

@@ -1,604 +1,127 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
-    <title>윤슬의 숨결: 시공의 조각</title>
-    <style>
-        body, html { 
-            margin: 0; padding: 0; width: 100%; height: 100%; 
-            overflow: hidden; background-color: #000; 
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; 
-            user-select: none;
-        }
-        #canvas-container { 
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; 
-        }
-        
-        /* Intro UI */
-        #intro-layer { 
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10; 
-            display: flex; flex-direction: column; justify-content: center; align-items: center; 
-            background: rgba(0,0,0,0.85); color: white; transition: opacity 1.5s ease-in-out; 
-            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-        }
-        .title-group { text-align: center; margin-bottom: 50px; }
-        h1 { 
-            font-weight: 300; letter-spacing: 12px; font-size: 2rem; margin: 0 0 10px 12px; 
-            text-shadow: 0 0 20px rgba(255,255,255,0.3);
-        }
-        .subtitle { 
-            font-style: italic; font-size: 1rem; letter-spacing: 3px; color: rgba(255,255,255,0.6); 
-        }
-        #start-btn { 
-            pointer-events: auto; padding: 16px 48px; font-size: 1.1rem; 
-            background: transparent; border: 1px solid rgba(255,255,255,0.4); 
-            color: white; cursor: pointer; border-radius: 4px; letter-spacing: 2px;
-            transition: all 0.4s ease; font-weight: 300;
-        }
-        #start-btn:hover { 
-            background: rgba(255,255,255,0.1); border-color: white; 
-            box-shadow: 0 0 20px rgba(255,255,255,0.2);
-        }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>윤슬 — 빛의 인쇄</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111415;color:#e2e2da;font:14px system-ui,sans-serif}
+main{min-height:100svh;display:grid;align-content:center;justify-items:center;padding:24px 0}
+figure{width:min(76vw,49svh,470px);margin:0}
+header,footer{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+header{border-bottom:1px solid #414645;padding-bottom:10px;margin-bottom:18px}
+h1{margin:0;font:normal clamp(24px,4vw,36px) Georgia,serif;letter-spacing:.12em}
+header span{color:#b8bdb7;font-size:12px;letter-spacing:.12em}
+.plate{position:relative;background:#181e20;box-shadow:0 8px 30px #0005;aspect-ratio:3/4}
+canvas{display:block;width:100%;height:100%}
+#slit{position:absolute;left:0;top:0;width:100%;height:40px;transform:translateY(-50%);border:0;padding:0;background:transparent;cursor:ns-resize;touch-action:none}
+#slit::before,#slit::after{content:"";position:absolute;top:19px;width:7px;height:2px;background:#f0e5c8}
+#slit::before{left:-9px}#slit::after{right:-9px}
+:focus-visible{outline:2px solid #dbd3bc;outline-offset:3px}
+footer{align-items:center;min-height:48px;font-size:12px;color:#b9bfba}
+footer button{background:none;border:0;border-bottom:1px solid;color:inherit;padding:4px;cursor:pointer}
+</style>
+<main><figure><header><h1>윤슬</h1><span>빛의 인쇄</span></header>
+<div class="plate"><canvas width="540" height="720" aria-label="은빛 반사 조각이 한 줄씩 쌓이는 인쇄판"></canvas>
+<button id="slit" aria-label="빛의 틈. 아래로 끌거나 아래 방향키를 누르세요"></button></div>
+<footer><span id="hint" role="status">빛의 틈을 아래로 끌어보세요</span><button id="reset" hidden>다시 시작</button></footer>
+</figure></main>
+<script>
+const canvas = document.querySelector('canvas');
+const ctx = canvas.getContext('2d');
+const slit = document.querySelector('#slit');
+const reset = document.querySelector('#reset');
+const hint = document.querySelector('#hint');
+const {width, height} = canvas;
+const row = ctx.createImageData(width, 1);
+let printed = 0, pointer = null, previousTime = 0, grip = 0, frame = 0;
 
-        /* Control Panel */
-        #control-panel {
-            position: absolute; top: 24px; right: 24px; z-index: 5;
-            display: flex; flex-direction: column; align-items: flex-end; gap: 14px;
-            opacity: 0; transition: opacity 2s; pointer-events: auto;
-        }
-        
-        .top-bar {
-            display: flex; align-items: center; gap: 10px;
-            background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.15);
-            padding: 8px 16px; border-radius: 20px; backdrop-filter: blur(12px);
-        }
-        .icon-btn, .text-btn {
-            background: transparent; border: none;
-            color: rgba(255,255,255,0.8); cursor: pointer;
-            transition: all 0.3s ease; font-size: 0.85rem; letter-spacing: 1px;
-            display: flex; justify-content: center; align-items: center;
-        }
-        .text-btn.active {
-            color: #ffd085; font-weight: 500; text-shadow: 0 0 8px rgba(255, 208, 133, 0.5);
-        }
-        .icon-btn:hover, .text-btn:hover { color: white; }
-
-        /* 🕒 원형 시계 다이얼 UI */
-        #clock-dial-card {
-            width: 170px; height: 170px;
-            background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.18);
-            border-radius: 50%; backdrop-filter: blur(14px);
-            position: relative; display: flex; justify-content: center; align-items: center;
-            box-shadow: 0 8px 32px rgba(0,0,0,0.5); touch-action: none; cursor: pointer;
-        }
-
-        #clock-svg {
-            width: 100%; height: 100%; position: absolute; top: 0; left: 0; overflow: visible;
-        }
-
-        .dial-track { fill: none; stroke: rgba(255,255,255,0.12); stroke-width: 3; }
-        .dial-label { fill: rgba(255,255,255,0.65); font-size: 10px; text-anchor: middle; dominant-baseline: central; font-weight: 300; }
-        
-        #dial-hand-group {
-            transform-origin: 85px 85px; transition: transform 0.05s linear;
-        }
-        .dial-line { stroke: rgba(255,208,133,0.5); stroke-width: 2; stroke-dasharray: 2 2; }
-        .dial-knob { 
-            fill: #ffd085; stroke: #ffffff; stroke-width: 2; 
-            filter: drop-shadow(0 0 6px rgba(255,208,133,0.9)); cursor: grab;
-        }
-        .dial-knob:active { cursor: grabbing; transform: scale(1.2); }
-
-        .dial-center-info {
-            position: absolute; display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none;
-        }
-        .time-display { font-size: 1.4rem; font-weight: 300; letter-spacing: 2px; color: #ffffff; text-shadow: 0 2px 6px rgba(0,0,0,0.8); }
-        .theme-display { font-size: 0.72rem; letter-spacing: 0.5px; color: rgba(255,255,255,0.7); margin-top: 2px; max-width: 110px; line-height: 1.2; }
-
-        .instruction {
-            position: absolute; bottom: 24px; right: 24px; z-index: 5;
-            font-size: 0.78rem; color: rgba(255,255,255,0.5); letter-spacing: 1px; text-align: right;
-            pointer-events: none; opacity: 0; transition: opacity 2s; text-shadow: 0 1px 4px rgba(0,0,0,0.9);
-        }
-
-        /* 📱 모바일 및 세로 모드 대응 */
-        @media (max-width: 768px), (orientation: portrait) {
-            h1 { font-size: 1.5rem; letter-spacing: 8px; margin-left: 8px; }
-            #control-panel { top: 16px; right: 16px; gap: 10px; }
-            #clock-dial-card { width: 140px; height: 140px; }
-            #clock-svg { width: 140px; height: 140px; }
-            .time-display { font-size: 1.2rem; }
-            .theme-display { font-size: 0.65rem; max-width: 90px; }
-            .instruction { bottom: 16px; right: 16px; font-size: 0.7rem; }
-        }
-    </style>
-</head>
-<body>
-    <div id="canvas-container"></div>
-    
-    <!-- 컨트롤 패널 -->
-    <div id="control-panel">
-        <div class="top-bar">
-            <button class="icon-btn" id="btn-fullscreen" title="전체화면">⛶</button>
-            <div style="width: 1px; height: 12px; background: rgba(255,255,255,0.2);"></div>
-            <button class="text-btn active" id="btn-auto">Auto (실시간)</button>
-        </div>
-        
-        <!-- 원형 시계 다이얼 UI -->
-        <div id="clock-dial-card">
-            <svg id="clock-svg" viewBox="0 0 170 170">
-                <circle cx="85" cy="85" r="70" class="dial-track" />
-                
-                <text x="85" y="28" class="dial-label">☀️ 12</text>
-                <text x="146" y="85" class="dial-label">🌇 18</text>
-                <text x="85" y="142" class="dial-label">🌙 00</text>
-                <text x="24" y="85" class="dial-label">🌅 06</text>
-                
-                <g id="dial-hand-group">
-                    <line x1="85" y1="85" x2="85" y2="18" class="dial-line" />
-                    <circle cx="85" cy="18" r="6.5" class="dial-knob" />
-                </g>
-            </svg>
-
-            <div class="dial-center-info">
-                <div class="time-display" id="time-text">00:00</div>
-                <div class="theme-display" id="theme-text">동기화 중...</div>
-            </div>
-        </div>
-    </div>
-
-    <div class="instruction" id="instruction-text">시계를 드래그하여 시공간을 조율해보세요</div>
-
-    <!-- 인트로 화면 -->
-    <div id="intro-layer">
-        <div class="title-group">
-            <h1>윤슬의 숨결</h1>
-            <div class="subtitle">Fragments of Time</div>
-        </div>
-        <button id="start-btn">작품 감상하기</button>
-    </div>
-
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-
-    <script>
-        // ==========================================
-        // 1. WebGL & Raymarching Shader Setup
-        // ==========================================
-        const scene = new THREE.Scene();
-        const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-        const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.0)); 
-        document.getElementById('canvas-container').appendChild(renderer.domElement);
-
-        const uniforms = {
-            u_time: { value: 0.0 },
-            u_resolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
-            u_sunDirection: { value: new THREE.Vector3(0, 0.2, -1.0).normalize() },
-            u_waterColor: { value: new THREE.Vector3() },
-            u_skyBottom: { value: new THREE.Vector3() },
-            u_skyTop: { value: new THREE.Vector3() },
-            u_sunColor: { value: new THREE.Vector3() },
-            u_isNight: { value: 0.0 },
-            u_waveParams: { value: new THREE.Vector4(0.32, 2.2, 0.16, 0.0) }
-        };
-
-        const fragmentShader = `
-            uniform float u_time;
-            uniform vec2 u_resolution;
-            uniform vec3 u_sunDirection;
-            uniform vec3 u_waterColor;
-            uniform vec3 u_skyBottom;
-            uniform vec3 u_skyTop;
-            uniform vec3 u_sunColor;
-            uniform float u_isNight;
-            uniform vec4 u_waveParams;
-
-            const int NUM_STEPS = 35;
-
-            float hash(vec2 p) {
-                float h = dot(p, vec2(127.1, 311.7));
-                return fract(sin(h) * 43758.5453123);
-            }
-            
-            float noise(in vec2 p) {
-                vec2 i = floor(p);
-                vec2 f = fract(p);
-                vec2 u = f * f * (3.0 - 2.0 * f);
-                return -1.0 + 2.0 * mix(
-                    mix(hash(i + vec2(0.0,0.0)), hash(i + vec2(1.0,0.0)), u.x),
-                    mix(hash(i + vec2(0.0,1.0)), hash(i + vec2(1.0,1.0)), u.x), 
-                u.y);
-            }
-
-            float sea_octave(vec2 uv, float choppy) {
-                uv += noise(uv);
-                vec2 wv = 1.0 - abs(sin(uv));
-                vec2 swv = abs(cos(uv));
-                wv = mix(wv, swv, wv);
-                return pow(1.0 - pow(wv.x * wv.y, 0.65), choppy);
-            }
-
-            float map(vec3 p, vec3 ori) {
-                float freq = 0.16;
-                float amp = u_waveParams.x;    
-                float choppy = u_waveParams.y; 
-                float speed = u_waveParams.z;
-                vec2 uv = p.xz; uv.x *= 0.75;
-
-                float dist = length(p.xz - ori.xz);
-                float detailFade = smoothstep(120.0, 8.0, dist);
-
-                float d, h = 0.0;
-                for(int i = 0; i < 5; i++) { 
-                    float t = u_time * speed;
-                    d = sea_octave((uv + t) * freq, choppy);
-                    d += sea_octave((uv - t) * freq, choppy);
-                    
-                    float weight = (i > 1) ? mix(0.25, 1.0, detailFade) : 1.0;
-                    h += d * amp * weight;
-                    
-                    uv *= mat2(1.6, 1.2, -1.2, 1.6);
-                    freq *= 1.9;
-                    amp *= 0.22;
-                    choppy = mix(choppy, 1.0, 0.2);
-                }
-                return p.y - h;
-            }
-
-            vec3 getNormal(vec3 p, vec3 ori) {
-                vec3 n;
-                float dist = length(p - ori);
-                float eps = max(0.001, dist * 0.0008);
-                
-                n.y = map(p, ori);
-                n.x = map(vec3(p.x + eps, p.y, p.z), ori) - n.y;
-                n.z = map(vec3(p.x, p.y, p.z + eps), ori) - n.y;
-                n.y = eps;
-                return normalize(n);
-            }
-
-            float heightMapTracing(vec3 ori, vec3 dir, out vec3 p) {
-                float tm = 0.0;
-                float tx = 1000.0;
-                p = ori + dir * tx;
-                
-                float hx = map(ori + dir * tx, ori);
-                if(hx > 0.0) return tx;
-                
-                float hm = map(ori + dir * tm, ori);
-                float tmid = 0.0;
-                
-                for(int i = 0; i < NUM_STEPS; i++) {
-                    float denom = hm - hx;
-                    if(abs(denom) < 0.0001) denom = 0.0001; 
-                    
-                    tmid = mix(tm, tx, hm / denom);
-                    p = ori + dir * tmid;
-                    float hmid = map(p, ori);
-                    if(hmid < 0.0) {
-                        tx = tmid;
-                        hx = hmid;
-                    } else {
-                        tm = tmid;
-                        hm = hmid;
-                    }
-                }
-                return tmid;
-            }
-
-            vec3 getSkyColor(vec3 e) {
-                e.y = max(e.y, 0.0);
-                vec3 sky = mix(u_skyBottom, u_skyTop, pow(e.y, 0.85));
-                
-                float sun = max(0.0, dot(e, u_sunDirection));
-                float sunsetGlow = u_waveParams.w; 
-                
-                // (Fix) 밤일 때 달 크기를 또렷하게 만들고, 빛 번짐(Bloom)을 은은하게 축소
-                float skyGlowFactor = mix(1.0, 0.18, u_isNight);
-                float corePow = mix(mix(512.0, 256.0, sunsetGlow), 1536.0, u_isNight); 
-                
-                sky += u_sunColor * pow(sun, corePow) * (2.0 + sunsetGlow * 1.5) * skyGlowFactor;
-                sky += u_sunColor * pow(sun, 64.0) * (0.8 + sunsetGlow * 0.8) * skyGlowFactor;
-                sky += u_sunColor * pow(sun, 16.0) * (0.3 + sunsetGlow * 0.6) * skyGlowFactor;
-                sky += u_sunColor * pow(sun, 4.0) * (0.1 + sunsetGlow * 0.4) * skyGlowFactor;
-
-                if (u_isNight > 0.1) {
-                    float s = noise(e.xz * 350.0);
-                    if(s > 0.94) {
-                        sky += vec3(1.0) * pow((s - 0.94)*16.0, 2.0) * (1.0 - e.y) * u_isNight;
-                    }
-                }
-                return sky;
-            }
-
-            vec3 getSeaColor(vec3 p, vec3 n, vec3 l, vec3 eye, vec3 ori) {
-                float dist = length(p - ori);
-                float fresnel = clamp(1.0 - dot(n, -eye), 0.0, 1.0);
-                fresnel = pow(fresnel, 3.0) * 0.65;
-                
-                vec3 reflected = getSkyColor(reflect(eye, n));
-                vec3 refracted = u_waterColor + vec3(0.0, 0.02, 0.05) * (1.0 - fresnel); 
-                
-                float sunsetGlow = u_waveParams.w;
-                
-                // (Fix) 달빛 산란광(SSS) 및 수면 반사(Specular) 강도를 차분한 은빛 윤슬로 감쇄
-                float sssFactor = mix(1.0, 0.15, u_isNight);
-                float specNightScale = mix(1.0, 0.18, u_isNight);
-
-                float sss = pow(max(0.0, dot(eye, reflect(l, n))), 4.0) * (0.15 + sunsetGlow * 0.2) * sssFactor;
-                refracted += u_sunColor * sss * u_waterColor;
-
-                vec3 color = mix(refracted, reflected, fresnel);
-
-                vec3 ref = reflect(eye, n);
-                float specBase = max(0.0, dot(ref, l));
-                
-                float specExp = mix(mix(500.0, 20.0, smoothstep(5.0, 90.0, dist)), 800.0, u_isNight);
-                float specIntensity = mix(14.0 + sunsetGlow * 6.0, 1.8, smoothstep(10.0, 100.0, dist)) * specNightScale;
-                
-                float specSharp = pow(specBase, specExp);
-                color += u_sunColor * specSharp * specIntensity;
-                
-                float specSoft = pow(specBase, mix(40.0 - sunsetGlow * 20.0, 6.0, smoothstep(5.0, 70.0, dist)));
-                color += u_sunColor * specSoft * (0.7 + sunsetGlow * 1.0) * specNightScale;
-
-                return color;
-            }
-
-            void main() {
-                vec2 uv = gl_FragCoord.xy / u_resolution.xy;
-                uv = uv * 2.0 - 1.0;
-                uv.x *= u_resolution.x / u_resolution.y;
-
-                float time = u_time * 0.3;
-                vec3 ori = vec3(0.0, 1.4, time * 1.5);
-                vec3 dir = normalize(vec3(uv.xy, -2.5)); 
-
-                vec3 p;
-                heightMapTracing(ori, dir, p);
-                vec3 n = getNormal(p, ori);
-                vec3 light = normalize(u_sunDirection);
-
-                vec3 color = mix(
-                    getSkyColor(dir),
-                    getSeaColor(p, n, light, dir, ori),
-                    pow(smoothstep(0.0, -0.04, dir.y), 0.3)
-                );
-
-                float exposure = mix(1.2, 0.65, u_isNight);
-                color = color * exposure; 
-                
-                color = (color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14);
-                
-                float vignette = length(uv) * 0.5;
-                color *= 1.0 - vignette * vignette * 0.4;
-
-                gl_FragColor = vec4(color, 1.0);
-            }
-        `;
-
-        const material = new THREE.ShaderMaterial({
-            uniforms: uniforms,
-            vertexShader: `void main() { gl_Position = vec4(position, 1.0); }`,
-            fragmentShader: fragmentShader
-        });
-        const plane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
-        scene.add(plane);
-
-        // ==========================================
-        // 2. 궤적 최적화 (20시 수평선 이동 버그 수정 & 은은한 달빛)
-        // ==========================================
-        let isAutoMode = true;
-
-        function hexToRgb(hex) {
-            return [
-                parseInt(hex.slice(1,3), 16) / 255,
-                parseInt(hex.slice(3,5), 16) / 255,
-                parseInt(hex.slice(5,7), 16) / 255
-            ];
-        }
-
-        const timeKeyframes = [
-            // --- [야간: 은은한 은빛 달빛의 밤] ---
-            { time: 0.0,  w: '#010205', sb: '#020409', st: '#000103', sun: '#5a789a', x:  0.00, ang: 0.40,  n: 1.0, desc: '심야의 고요한 은빛 바다', wave: [0.28, 2.0, 0.12, 0.0] },
-            { time: 3.5,  w: '#010205', sb: '#020409', st: '#000103', sun: '#5a789a', x:  0.50, ang: 0.20,  n: 1.0, desc: '달빛 아래 정적의 밤', wave: [0.26, 1.9, 0.11, 0.0] },
-            { time: 4.8,  w: '#030610', sb: '#060d20', st: '#010309', sun: '#4f6c8e', x:  0.75, ang: 0.05,  n: 0.9, desc: '새벽을 기다리는 푸른 어둠', wave: [0.27, 2.0, 0.12, 0.0] },
-            
-            // --- [주간: 태양의 궤적] ---
-            { time: 5.5,  w: '#081220', sb: '#35253c', st: '#0c182b', sun: '#ff9e80', x: -0.75, ang: -0.10, n: 0.3, desc: '동쪽 여명의 시작 (Pre-Dawn)', wave: [0.29, 2.1, 0.13, 0.2] },
-            { time: 6.5,  w: '#0e233a', sb: '#e6906c', st: '#2b5278', sun: '#ffe4c2', x: -0.68, ang: 0.08,  n: 0.0, desc: '동쪽 바다 위 장엄한 일출', wave: [0.32, 2.2, 0.15, 0.4] },
-            { time: 8.5,  w: '#0a2a4c', sb: '#a8d2f0', st: '#1d4f82', sun: '#fffdf5', x: -0.40, ang: 0.25,  n: 0.0, desc: '아침의 맑은 산란', wave: [0.34, 2.3, 0.18, 0.0] },
-            { time: 12.5, w: '#041d3d', sb: '#68a8e0', st: '#103c6b', sun: '#ffffff', x:  0.00, ang: 0.48,  n: 0.0, desc: '생동하는 한낮의 바다', wave: [0.38, 2.5, 0.22, 0.0] },
-            { time: 15.5, w: '#0e2440', sb: '#d49b6a', st: '#2d4061', sun: '#fff0d1', x:  0.40, ang: 0.25,  n: 0.0, desc: '서쪽으로 기울어가는 오후 윤슬', wave: [0.33, 2.2, 0.16, 0.2] },
-            { time: 17.5, w: '#241312', sb: '#ed6c37', st: '#542d4a', sun: '#ffd18c', x:  0.60, ang: 0.08,  n: 0.0, desc: '서쪽 황금빛 노을의 서막', wave: [0.30, 2.1, 0.14, 0.6] },
-            { time: 18.5, w: '#300a08', sb: '#ff3b14', st: '#4d103b', sun: '#ffa033', x:  0.68, ang: -0.02, n: 0.0, desc: '서쪽 지평선의 최정점 노을', wave: [0.27, 2.0, 0.13, 1.0] },
-            
-            // (Fix) 19:30~20:30 서쪽에서 동쪽으로 이동할 때 광원이 수평선 심층 지하(-0.35)로 이동하여 수평선 빛 띠 오류 제거
-            { time: 19.3, w: '#120a18', sb: '#2a122e', st: '#080612', sun: '#c85a6a', x:  0.80, ang: -0.35, n: 0.2, desc: '서쪽 지평선 너머로 진 태양', wave: [0.28, 2.0, 0.13, 0.2] },
-            { time: 20.0, w: '#030510', sb: '#081022', st: '#010208', sun: '#4f6c8e', x: -0.80, ang: -0.35, n: 0.8, desc: '황혼이 저물고 달이 오르는 시간', wave: [0.28, 2.0, 0.13, 0.0] },
-            { time: 20.8, w: '#030612', sb: '#0a1428', st: '#01030a', sun: '#5a789a', x: -0.60, ang: 0.08,  n: 1.0, desc: '초저녁 동쪽에서 떠오르는 달', wave: [0.29, 2.0, 0.14, 0.0] },
-            { time: 24.0, w: '#010205', sb: '#020409', st: '#000103', sun: '#5a789a', x:  0.00, ang: 0.40,  n: 1.0, desc: '심야의 고요한 은빛 바다', wave: [0.28, 2.0, 0.12, 0.0] }
-        ];
-
-        function lerp(a, b, t) { return a + (b - a) * t; }
-        function lerpArr(a, b, t) { return a.map((v, i) => v + (b[i] - v) * t); }
-        function easeArc(start, end, t) {
-            return start + (end - start) * (0.5 - 0.5 * Math.cos(Math.PI * t));
-        }
-
-        function getEnvironmentAtTime(t) {
-            t = (t + 24) % 24;
-            let k1 = timeKeyframes[0], k2 = timeKeyframes[timeKeyframes.length - 1];
-            
-            for (let i = 0; i < timeKeyframes.length - 1; i++) {
-                if (t >= timeKeyframes[i].time && t <= timeKeyframes[i+1].time) {
-                    k1 = timeKeyframes[i];
-                    k2 = timeKeyframes[i+1];
-                    break;
-                }
-            }
-            const factor = (t - k1.time) / (k2.time - k1.time);
-            
-            return {
-                w: lerpArr(hexToRgb(k1.w), hexToRgb(k2.w), factor),
-                sb: lerpArr(hexToRgb(k1.sb), hexToRgb(k2.sb), factor),
-                st: lerpArr(hexToRgb(k1.st), hexToRgb(k2.st), factor),
-                sun: lerpArr(hexToRgb(k1.sun), hexToRgb(k2.sun), factor),
-                x: easeArc(k1.x, k2.x, factor),
-                ang: easeArc(k1.ang, k2.ang, factor),
-                n: lerp(k1.n, k2.n, factor),
-                wave: lerpArr(k1.wave, k2.wave, factor),
-                desc: factor < 0.5 ? k1.desc : k2.desc
-            };
-        }
-
-        let lastTimeText = "";
-        let lastThemeText = "";
-
-        function updateEnvironment(currentTimeFloat) {
-            const h = Math.floor(currentTimeFloat);
-            const m = Math.floor((currentTimeFloat % 1) * 60);
-            const newTimeText = `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}`;
-            const env = getEnvironmentAtTime(currentTimeFloat);
-
-            if (lastTimeText !== newTimeText) {
-                document.getElementById('time-text').innerText = newTimeText;
-                lastTimeText = newTimeText;
-            }
-            if (lastThemeText !== env.desc) {
-                document.getElementById('theme-text').innerText = env.desc;
-                lastThemeText = env.desc;
-            }
-
-            const rotDeg = (currentTimeFloat - 12.0) * (360.0 / 24.0);
-            document.getElementById('dial-hand-group').style.transform = `rotate(${rotDeg}deg)`;
-
-            uniforms.u_waterColor.value.fromArray(env.w);
-            uniforms.u_skyBottom.value.fromArray(env.sb);
-            uniforms.u_skyTop.value.fromArray(env.st);
-            uniforms.u_sunColor.value.fromArray(env.sun);
-            uniforms.u_waveParams.value.fromArray(env.wave);
-            
-            uniforms.u_isNight.value = env.n;
-            uniforms.u_sunDirection.value.set(env.x, env.ang, -1.0).normalize();
-        }
-
-        window.addEventListener('resize', () => {
-            renderer.setSize(window.innerWidth, window.innerHeight);
-            uniforms.u_resolution.value.set(window.innerWidth, window.innerHeight);
-        });
-
-        // ==========================================
-        // 3. 원형 시계 다이얼 드래그 인터랙션
-        // ==========================================
-        const clockDialCard = document.getElementById('clock-dial-card');
-        const btnAuto = document.getElementById('btn-auto');
-        let isDragging = false;
-
-        function calculateTimeFromPointer(e) {
-            const rect = clockDialCard.getBoundingClientRect();
-            const cx = rect.left + rect.width / 2;
-            const cy = rect.top + rect.height / 2;
-            
-            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-            
-            const dx = clientX - cx;
-            const dy = clientY - cy;
-            
-            let angle = Math.atan2(dy, dx) + Math.PI / 2;
-            if (angle < 0) angle += 2 * Math.PI;
-            
-            let time = (angle / (2 * Math.PI)) * 24.0 + 12.0;
-            if (time >= 24.0) time -= 24.0;
-            return time;
-        }
-
-        function onPointerDown(e) {
-            isDragging = true;
-            isAutoMode = false;
-            btnAuto.classList.remove('active');
-            const time = calculateTimeFromPointer(e);
-            updateEnvironment(time);
-        }
-
-        function onPointerMove(e) {
-            if (!isDragging) return;
-            const time = calculateTimeFromPointer(e);
-            updateEnvironment(time);
-        }
-
-        function onPointerUp() { isDragging = false; }
-
-        clockDialCard.addEventListener('mousedown', onPointerDown);
-        window.addEventListener('mousemove', onPointerMove);
-        window.addEventListener('mouseup', onPointerUp);
-
-        clockDialCard.addEventListener('touchstart', onPointerDown, { passive: true });
-        window.addEventListener('touchmove', onPointerMove, { passive: true });
-        window.addEventListener('touchend', onPointerUp);
-
-        btnAuto.addEventListener('click', () => {
-            isAutoMode = true;
-            btnAuto.classList.add('active');
-            syncToRealtime();
-        });
-
-        function syncToRealtime() {
-            const now = new Date();
-            const t = now.getHours() + (now.getMinutes() / 60) + (now.getSeconds() / 3600);
-            updateEnvironment(t);
-        }
-
-        document.getElementById('btn-fullscreen').addEventListener('click', async () => {
-            if (!document.fullscreenElement) {
-                try {
-                    if (document.documentElement.requestFullscreen) {
-                        await document.documentElement.requestFullscreen();
-                    } else if (document.documentElement.webkitRequestFullscreen) {
-                        await document.documentElement.webkitRequestFullscreen();
-                    }
-                } catch (err) {}
-            } else {
-                if (document.exitFullscreen) {
-                    await document.exitFullscreen();
-                } else if (document.webkitExitFullscreen) {
-                    await document.webkitExitFullscreen();
-                }
-            }
-        });
-
-        document.getElementById('start-btn').addEventListener('click', () => {
-            const intro = document.getElementById('intro-layer');
-            intro.style.opacity = '0';
-            setTimeout(() => { intro.style.display = 'none'; }, 1500);
-            
-            document.getElementById('control-panel').style.opacity = '1';
-            
-            const inst = document.getElementById('instruction-text');
-            inst.style.opacity = '1';
-            setTimeout(() => { inst.style.opacity = '0'; }, 5000);
-        });
-
-        // ==========================================
-        // 4. 메인 렌더 루프
-        // ==========================================
-        const clock = new THREE.Clock();
-        function animate() {
-            requestAnimationFrame(animate);
-            uniforms.u_time.value = clock.getElapsedTime();
-
-            if (isAutoMode) {
-                syncToRealtime();
-            }
-
-            renderer.render(scene, camera);
-        }
-
-        syncToRealtime();
-        animate();
-    </script>
-</body>
-</html>
+// Curved, broken reflections drift through the slit independently of the hand.
+function expose(y, seconds, live) {
+  const t = seconds * 1.5;
+  for (let x = 0; x < width; x++) {
+    const u = x / width;
+    const bend = Math.sin(u * 9 - t * .7) + .45 * Math.sin(u * 21 + t * .36);
+    const crest = Math.max(0, Math.cos(u * 123 + bend * 5 + t));
+    const patch = .5 + .5 * Math.sin(u * 17 + bend * 2 - t);
+    const glint = crest ** 5 * (.08 + .92 * patch ** 2);
+    const grain = ((x * 37 + y * 71 + x * y % 53) % 23) / 9;
+    const light = glint * (live ? 227 : 192) + grain;
+    const i = x * 4;
+    row.data[i] = 24 + light;
+    row.data[i+1] = 30 + light;
+    row.data[i+2] = 32 + light * .96;
+    row.data[i+3] = 255;
+  }
+  ctx.putImageData(row, 0, y);
+}
+function clearLive() {
+  ctx.fillStyle = '#181e20';
+  ctx.fillRect(0, printed, width, 5);
+}
+function preview(now) {
+  if (printed >= height) return;
+  for (let i = 0; i < Math.min(5, height - printed); i++) expose(printed+i, now/1000, true);
+  frame = requestAnimationFrame(preview);
+}
+function advance(target, now) {
+  const end = Math.min(height, Math.max(printed, Math.round(target)));
+  const start = printed;
+  for (; printed < end; printed++) {
+    const portion = (printed - start + 1) / (end - start);
+    expose(printed, (previousTime + portion * (now - previousTime))/1000, false);
+  }
+  previousTime = now;
+  slit.style.top = (100 * printed / height) + '%';
+  if (printed === height) {
+    cancelAnimationFrame(frame);
+    slit.hidden = true;
+    reset.hidden = false;
+    reset.focus({preventScroll:true});
+    hint.textContent = '인쇄가 끝났습니다';
+  } else if (printed > 0) hint.textContent = '잠시 멈춰 빛의 결을 바꿔보세요';
+}
+function position(event) {
+  const bounds = canvas.getBoundingClientRect();
+  return (event.clientY - bounds.top) * height / bounds.height;
+}
+slit.onpointerdown = event => {
+  if (pointer !== null || event.button !== 0) return;
+  pointer = event.pointerId;
+  grip = position(event) - printed;
+  previousTime = performance.now();
+  slit.setPointerCapture(pointer);
+};
+function move(event) {
+  if (event.pointerId !== pointer || printed === height) return;
+  const now = performance.now();
+  // Keep a pause as a seam, rather than spreading its time across the next stroke.
+  previousTime = Math.max(previousTime, now - 80);
+  advance(position(event) - grip, now);
+}
+slit.onpointermove = move;
+slit.onpointerup = event => { move(event); if (event.pointerId === pointer) pointer = null; };
+slit.onlostpointercapture = slit.onpointercancel = event => {
+  if (event.pointerId === pointer) pointer = null;
+};
+slit.onkeydown = event => {
+  if (!['ArrowDown','Enter',' '].includes(event.key)) return;
+  event.preventDefault();
+  const now = performance.now();
+  previousTime = now - 16;
+  advance(printed + 8, now);
+};
+reset.onclick = () => {
+  printed = 0;
+  pointer = null;
+  ctx.clearRect(0,0,width,height);
+  clearLive();
+  slit.style.top = '0';
+  slit.hidden = false;
+  reset.hidden = true;
+  hint.textContent = '빛의 틈을 아래로 끌어보세요';
+  slit.focus({preventScroll:true});
+  frame = requestAnimationFrame(preview);
+};
+frame = requestAnimationFrame(preview);
+</script></html>

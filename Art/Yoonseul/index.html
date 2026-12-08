@@ -25,9 +25,10 @@ h1{margin:0;font-family:"Batang","Songti SC",serif;font-size:clamp(24px,3.1vw,50
 #sound{top:auto;bottom:19px;right:20px;background:#223d41;color:#f4ecd7;border-color:#b3b09a66}
 footer{bottom:max(20px,env(safe-area-inset-bottom))}
 @media(max-width:540px){#sound{right:15px;top:23px;bottom:auto;padding:5px 9px;font-size:11px}header{left:19px;gap:7px}}
+header .intent{display:block;margin:7px 0 0;font:400 clamp(11px,1.25vw,15px)/1.6 system-ui,sans-serif;letter-spacing:0;color:#354946;max-width:min(29em,62vw);word-break:keep-all}
 </style></head>
 <body><main><canvas tabindex="0" aria-label="물수제비 던지기. 돌을 골라 물 쪽으로 밀거나 방향키로 방향과 세기를 정하고 스페이스로 던지세요."></canvas>
-<header><small>윤슬</small><h1>오늘은 몇 번 튈까</h1></header>
+<header><small>윤슬</small><div><h1>오늘은 몇 번 튈까</h1><p class="intent">돌 하나가 물 위의 빛을 잠시 바꾸는 순간을 담았습니다.</p></div></header>
 <button id="sound" aria-pressed="true">소리 켜짐</button>
 <footer><p id="status" role="status">돌 하나를 골라 물 위로 밀어 던져보세요.</p>
 <div id="shore"><button class="stone" data-kind="flat" aria-pressed="true"><i></i>납작한 돌</button><button class="stone" data-kind="round" aria-pressed="false"><i></i>둥근 돌</button></div></footer></main>
@@ -86,6 +87,40 @@ function willow(t){
   }
   ctx.restore();
 }
+function shoreY(u){
+  return .785+.16*u+.009*Math.sin(10*u)+.005*Math.sin(27*u);
+}
+function shoreline(offset,color){
+  ctx.beginPath();ctx.moveTo(0,height);
+  for(let i=0;i<=90;i++){const u=i/90;ctx.lineTo(u*width,(shoreY(u)+offset)*height);}
+  ctx.lineTo(width,height);ctx.fillStyle=color;ctx.fill();
+}
+function rider(t){
+  const u=(t*.015)%1.1-.05;
+  const scale=Math.max(.46,Math.min(.86,width/1300));
+  ctx.save();ctx.translate(u*width,(.297+.010*(Math.sin(u*11+4)+.4*Math.sin(u*25+4)))*height);
+  ctx.scale(scale,scale);ctx.strokeStyle='#40524f';ctx.lineWidth=1.7;
+  for(const x of [-6,6]){ctx.beginPath();ctx.arc(x,-3.6,3.6,0,2*Math.PI);ctx.stroke();}
+  ctx.beginPath();ctx.moveTo(-6,-4);ctx.lineTo(-2,-9);ctx.lineTo(1,-4);ctx.lineTo(5,-9);ctx.lineTo(6,-4);
+  ctx.moveTo(1,-4);ctx.lineTo(-3,-9);ctx.lineTo(0,-14);ctx.lineTo(5,-10);ctx.stroke();
+  oval(1,-16,2.2,2.2,'#40524f');ctx.restore();
+}
+// Partition each glint at a nearby impact and displace its two sides.
+function reflectedStroke(x,y,w,h){
+  let split=x, gap=0;
+  for(const ring of rings){
+    if(!ring.golden)continue;
+    const dy=Math.abs(y/height-ring.y), dx=Math.abs((x+w*.5)/width-ring.x);
+    const strength=Math.max(0,1-dy/.053)*Math.max(0,1-dx/.14);
+    const opening=Math.min(1,ring.age/.10)*Math.max(0,1-ring.age/1.65);
+    const spread=strength*opening*width*.042;
+    if(spread>gap){gap=spread;split=ring.x*width;}
+  }
+  if(gap<.1){ctx.fillRect(x,y,w,h);return;}
+  const left=clamp(split-x,0,w);
+  if(left>0)ctx.fillRect(x-gap,y,left,h);
+  if(w>left)ctx.fillRect(x+left+gap,y,w-left,h);
+}
 function landscape(t){
   const grad=ctx.createLinearGradient(0,0,0,height);
   for(const [v,c] of [[0,'#e5d7bb'],[.24,'#f2ddbb'],[.32,'#edcd9b'],[.34,'#b3bab0'],[.57,'#73969a'],[.86,'#335b65'],[1,'#354c47']])grad.addColorStop(v,c);
@@ -98,11 +133,14 @@ function landscape(t){
   oval(sunX,sunY,radius,radius,'#c95637');
   bank(.249,.028,1,'#c8bfae');bank(.275,.021,2,'#a7afa0');bank(.297,.010,4,'#7c9184');
   ctx.fillStyle=grad;ctx.fillRect(0,height*.316,width,height*.684);
+  rider(t);
   for(const [u,v,s,p] of flecks){
     const y=.32+v*.56, x=u+.004*Math.sin(t*.55+p*7);
     const light=Math.abs(x-.67)<(.026+.16*v)*(.45+s);
     ctx.fillStyle=light?'rgba(255,227,155,'+(.22+.48*(.5+.5*Math.sin(t*1.8+p*24)))+')':'rgba(44,75,72,.20)';
-    ctx.fillRect(x*width,y*height,(1+v*8+s*6)*width/900+.7,.55+v*.85);
+    const length=(1+v*8+s*6)*width/900+.7;
+    if(light)reflectedStroke(x*width,y*height,length,.55+v*.85);
+    else ctx.fillRect(x*width,y*height,length,.55+v*.85);
   }
   // Broken vermilion and gold strokes align the reflection with the disc.
   for(let i=0;i<55;i++){
@@ -110,15 +148,15 @@ function landscape(t){
     const x=(.67+Math.sin(phase*.48+i)*(.006+.048*u))*width;
     ctx.fillStyle=i%4===0?'rgba(196,100,61,.42)':'rgba(252,216,149,.68)';
     const half=(.003+.016*u)*width*(1+.45*Math.sin(phase));
-    ctx.fillRect(x-half,y,half*2,.7+u*1.3);
+    reflectedStroke(x-half,y,half*2,.7+u*1.3);
   }
   willow(t);
-  bank(.858,.016,2,'#596054');bank(.876,.014,2,'#394840');
-  for(const [x,y,s] of gravel)oval(x*width,(.895+y*.105)*height,1+s*5,.7+s*2,s>.5?'#536054':'#2e3e37');
+  shoreline(0,'#787966');shoreline(.009,'#394840');
+  for(const [x,y,s] of gravel)oval(x*width,(shoreY(x)+.014+y*(1-shoreY(x)-.014))*height,1+s*5,.7+s*2,s>.5?'#536054':'#2e3e37');
   for(let i=0;i<29;i++){
     const side=i%2, root=(side?1:-.02)+(side?-1:1)*(i%13)*.005;
     const topX=(root+(side?-.046:.036)*Math.sin(i+1))*width,topY=(.70+.10*Math.sin(i*2))*height;
-    ctx.strokeStyle='#374a3e';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(root*width,height*.91);
+    ctx.strokeStyle='#374a3e';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(root*width,height*(shoreY(root)+.018));
     ctx.quadraticCurveTo(root*width,height*.81,topX,topY);ctx.stroke();oval(topX,topY,2,6+i%4,'#635f45',.24*Math.sin(i));
   }
 }

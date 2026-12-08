@@ -102,6 +102,13 @@
       font-weight: 300;
       word-break: keep-all;
     }
+    .gallery-grid { align-items: flex-start; }
+    .card { max-width: 100%; padding: 0; }
+    .work-link { display: block; color: inherit; text-decoration: none; padding: 28px 28px 20px; }
+    .card details { border-top: 1px solid var(--border); }
+    .card summary { padding: 13px 28px; cursor: pointer; font-size: .84rem; color: #c4c4ca; }
+    .card details p { padding: 0 28px 20px; font-size: .86rem; line-height: 1.75; color: #c4c4ca; word-break: keep-all; }
+    .card :focus-visible { outline: 2px solid #ddd; outline-offset: -3px; }
   </style>
 </head>
 <body>
@@ -111,29 +118,47 @@
   </header>
 
   <div class="gallery-grid">
-    <a href="./Art/flowfield/" class="card">
+    <article class="card">
+      <a class="work-link" href="./Art/flowfield/">
       <div>
         <div class="card-num">01</div>
         <h2 class="card-title">Flow Field</h2>
       </div>
       <p class="card-desc">파티클 필드를 통한 명화의 해체와 재구성</p>
-    </a>
+      </a>
+      <details>
+        <summary>작품 설명</summary>
+        <p>작은 입자들이 모여 그림의 윤곽을 만들고 다시 흩어집니다. 화면 위를 천천히 쓸면 손이 지나간 자리의 입자들이 옆으로 밀려납니다.</p>
+      </details>
+    </article>
 
-    <a href="./Art/hojak/" class="card">
+    <article class="card">
+      <a class="work-link" href="./Art/hojak/">
       <div>
         <div class="card-num">02</div>
         <h2 class="card-title">Hojak</h2>
       </div>
       <p class="card-desc">민화적 도상의 현대적 시각화 및 재해석</p>
-    </a>
+      </a>
+      <details>
+        <summary>작품 설명</summary>
+        <p>호랑이와 까치가 등장하는 민화의 색을 가느다란 털결로 옮겼습니다. 그림을 쓸어보면 손끝을 중심으로 결이 갈라집니다.</p>
+      </details>
+    </article>
 
-    <a href="./Art/Yoonseul/" class="card">
+    <article class="card">
+      <a class="work-link" href="./Art/Yoonseul/">
       <div>
         <div class="card-num">03</div>
         <h2 class="card-title">Yoonseul</h2>
       </div>
       <p class="card-desc">물가의 돌을 골라 윤슬 위로 던지는 물수제비</p>
-    </a>
+      </a>
+      <details>
+        <summary>작품 설명</summary>
+        <p>물가에서 돌을 골라 수면 위로 밀어 던집니다. 돌이 햇빛이 비친 자리에 닿으면 빛이 잠시 갈라졌다가 다시 이어집니다.</p>
+      </details>
+    </article>
   </div>
 
 </body>

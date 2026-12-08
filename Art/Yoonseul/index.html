@@ -18,6 +18,13 @@ footer{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:50%;t
 .stone[aria-pressed=true]{border-color:#d6bc81;background:#253530}.stone i{display:block;width:36px;height:15px;border-radius:60% 45% 50% 40%;background:linear-gradient(165deg,#d1c1a2,#887c68 48%,#4c4b41 85%);box-shadow:inset 1px 2px 1px #ddd1ad80,1px 3px 3px #101a1b;transform:rotate(-12deg)}
 .stone[data-kind=round] i{width:25px;height:23px;border-radius:47% 60% 48% 50%;background:linear-gradient(145deg,#abb6a4,#6c786c 48%,#434f48)}
 @media(max-width:500px){header{top:22px}#sound{top:18px}.stone{padding:8px 12px}}
+main::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 clamp(5px,.65vw,12px) #e9dec3;pointer-events:none}
+header{display:flex;align-items:flex-start;gap:12px;color:#213a40;top:clamp(26px,5vh,60px)}
+header small{writing-mode:vertical-rl;background:#9e422d;color:#fff1cc;padding:6px 3px;font:600 12px/1.1 serif;letter-spacing:.15em}
+h1{margin:0;font-family:"Batang","Songti SC",serif;font-size:clamp(24px,3.1vw,50px);font-weight:600}
+#sound{top:auto;bottom:19px;right:20px;background:#223d41;color:#f4ecd7;border-color:#b3b09a66}
+footer{bottom:max(20px,env(safe-area-inset-bottom))}
+@media(max-width:540px){#sound{right:15px;top:23px;bottom:auto;padding:5px 9px;font-size:11px}header{left:19px;gap:7px}}
 </style></head>
 <body><main><canvas tabindex="0" aria-label="물수제비 던지기. 돌을 골라 물 쪽으로 밀거나 방향키로 방향과 세기를 정하고 스페이스로 던지세요."></canvas>
 <header><small>윤슬</small><h1>오늘은 몇 번 튈까</h1></header>
@@ -35,10 +42,20 @@ function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294
 const flecks=Array.from({length:540},()=>[random(),random(),random(),random()]);
 const gravel=Array.from({length:125},()=>[random(),random(),random()]);
 let width,height,kind='flat',sound=true,audio,gesture=null,flight=null,throws=0,rings=[],aim=.65,power=.55;
+let paper;
 function resize(){
   const rect=canvas.getBoundingClientRect(), ratio=Math.min(devicePixelRatio||1,2);
   width=rect.width;height=rect.height;canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
   ctx.setTransform(ratio,0,0,ratio,0,0);
+  if(!paper){
+    const tile=document.createElement('canvas');tile.width=tile.height=160;
+    const ink=tile.getContext('2d'), grain=ink.createImageData(160,160);
+    for(let i=0;i<grain.data.length;i+=4){
+      const color=random()>.50?248:22;
+      grain.data[i]=grain.data[i+1]=grain.data[i+2]=color;grain.data[i+3]=random()*22;
+    }
+    ink.putImageData(grain,0,0);paper=ctx.createPattern(tile,'repeat');
+  }
 }
 new ResizeObserver(resize).observe(canvas);resize();
 function oval(x,y,rx,ry,color,angle=0){
@@ -49,16 +66,37 @@ function bank(base,amplitude,phase,color){
   for(let i=0;i<=100;i++){const u=i/100;ctx.lineTo(u*width,height*(base+amplitude*(Math.sin(u*11+phase)+.4*Math.sin(u*25+phase))));}
   ctx.lineTo(width,height);ctx.fillStyle=color;ctx.fill();
 }
+// A cropped willow frames the sun; the open centre stays clear for throws.
+function willow(t){
+  ctx.save();ctx.scale(width,height);
+  ctx.fillStyle='#203c40';ctx.beginPath();ctx.moveTo(1.01,.015);
+  ctx.bezierCurveTo(.95,.046,.88,.085,.78,.065);
+  ctx.bezierCurveTo(.88,.099,.95,.064,1.01,.054);ctx.fill();
+  for(let k=0;k<13;k++){
+    const x=.80+k*.016, y=.07-.034*(k/12)**2;
+    const length=.045+.083*(.5+.5*Math.sin(k*9));
+    const sway=.003*Math.sin(t*.65+k*.45);
+    ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+.004,y+length*.44,x-.009+sway,y+length);
+    ctx.strokeStyle='#30494a';ctx.lineWidth=.0012;ctx.stroke();
+    for(let j=1;j<=6;j++){
+      const u=j/7, lx=x-.009*u*u+sway*u,ly=y+length*u,side=j%2?1:-1;
+      ctx.beginPath();ctx.moveTo(lx,ly);ctx.quadraticCurveTo(lx+side*.012,ly+.002,lx+side*.013,ly+.019);
+      ctx.quadraticCurveTo(lx+side*.002,ly+.012,lx,ly);ctx.fill();
+    }
+  }
+  ctx.restore();
+}
 function landscape(t){
   const grad=ctx.createLinearGradient(0,0,0,height);
-  for(const [v,c] of [[0,'#a8bfbc'],[.24,'#f3d6a5'],[.32,'#edcd9b'],[.34,'#aaa991'],[.57,'#80968c'],[.86,'#405e59'],[1,'#354c47']])grad.addColorStop(v,c);
+  for(const [v,c] of [[0,'#e5d7bb'],[.24,'#f2ddbb'],[.32,'#edcd9b'],[.34,'#b3bab0'],[.57,'#73969a'],[.86,'#335b65'],[1,'#354c47']])grad.addColorStop(v,c);
   ctx.fillStyle=grad;ctx.fillRect(0,0,width,height);
   const sunX=width*.67,sunY=height*.215;
   const glow=ctx.createRadialGradient(sunX,sunY,0,sunX,sunY,height*.2);
   glow.addColorStop(0,'#ffecc4bc');glow.addColorStop(1,'#ffe6b400');
   ctx.fillStyle=glow;ctx.fillRect(0,0,width,height*.34);
-  oval(sunX,sunY,height*.032,height*.032,'#fff0c7');
-  bank(.275,.021,2,'#a7afa0');bank(.297,.010,4,'#7c9184');
+  const radius=Math.min(width*.085,height*.061);
+  oval(sunX,sunY,radius,radius,'#c95637');
+  bank(.249,.028,1,'#c8bfae');bank(.275,.021,2,'#a7afa0');bank(.297,.010,4,'#7c9184');
   ctx.fillStyle=grad;ctx.fillRect(0,height*.316,width,height*.684);
   for(const [u,v,s,p] of flecks){
     const y=.32+v*.56, x=u+.004*Math.sin(t*.55+p*7);
@@ -66,6 +104,15 @@ function landscape(t){
     ctx.fillStyle=light?'rgba(255,227,155,'+(.22+.48*(.5+.5*Math.sin(t*1.8+p*24)))+')':'rgba(44,75,72,.20)';
     ctx.fillRect(x*width,y*height,(1+v*8+s*6)*width/900+.7,.55+v*.85);
   }
+  // Broken vermilion and gold strokes align the reflection with the disc.
+  for(let i=0;i<55;i++){
+    const u=i/55, phase=t*.7+i*2.41, y=(.323+.44*u)*height;
+    const x=(.67+Math.sin(phase*.48+i)*(.006+.048*u))*width;
+    ctx.fillStyle=i%4===0?'rgba(196,100,61,.42)':'rgba(252,216,149,.68)';
+    const half=(.003+.016*u)*width*(1+.45*Math.sin(phase));
+    ctx.fillRect(x-half,y,half*2,.7+u*1.3);
+  }
+  willow(t);
   bank(.858,.016,2,'#596054');bank(.876,.014,2,'#394840');
   for(const [x,y,s] of gravel)oval(x*width,(.895+y*.105)*height,1+s*5,.7+s*2,s>.5?'#536054':'#2e3e37');
   for(let i=0;i<29;i++){
@@ -161,7 +208,7 @@ function render(now){
   const dt=Math.min(.06,(now-last)/1000);last=now;
   for(const r of rings)r.age+=dt;rings=rings.filter(r=>r.age<1.65);
   if(flight){flight.age+=dt;if(flight.age>=flight.duration){flight.age-=flight.duration;impact(flight);}}
-  landscape(now/1000);paintReflections(now/1000);paintRings();
+  landscape(now/1000);ctx.fillStyle=paper;ctx.fillRect(0,0,width,height);paintReflections(now/1000);paintRings();
   if(flight){
     const f=flight,p=f.age/f.duration,x=(f.startX+f.dx*p)*width,y=(f.startY+f.dy*p)*height;
     const arc=Math.sin(Math.PI*p)*height*.115*Math.pow(.69,f.hit);

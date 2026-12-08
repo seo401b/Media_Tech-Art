@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#182721"><title>호외! · 야간 편집실</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#192720;color:#f3e8cf;font:15px/1.55 system-ui,sans-serif}main{max-width:1060px;margin:auto;padding:18px clamp(14px,4vw,50px) 42px}header,.tools,.actions,.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{border-bottom:1px solid #8a9581;padding-bottom:10px}a{color:inherit}h1,h2,h3,p{margin:0}h1{font:900 clamp(38px,7vw,75px)/1.1 Batang,serif;letter-spacing:-.1em}h1 small{font:500 15px system-ui;letter-spacing:.12em;margin-left:14px}canvas{display:block;width:100%;height:clamp(130px,23vh,230px);background:#243338}button{font:inherit;cursor:pointer;background:#e6dec8;color:#242922;border:1px solid #7a7966;border-radius:2px;padding:8px 12px}button:disabled{opacity:.45;cursor:default}button:focus-visible,a:focus-visible{outline:3px solid #e89541;outline-offset:2px}.stamp{background:#a43d2e;color:white;border-color:#802f24;font-weight:700}.desk{background:#e9e1ca;color:#252920;padding:clamp(16px,3vw,30px);box-shadow:0 8px 20px #09170f55}.bar{padding:10px 0;border-bottom:2px solid #383e31}.tools{justify-content:flex-start;margin:14px 0}.tools button[aria-pressed=true]{background:#31473a;color:#fff}.sheet{border-left:3px solid #ac5039;padding:4px 15px;margin:18px 0}.sheet h2{font:700 clamp(22px,3vw,32px) Batang,serif;margin-bottom:7px}.sheet small,.caption{color:#53594c}.actions{justify-content:flex-start}.message{min-height:1.6em;margin:12px 0;color:#74402d}.ledger{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:12px 0}.slot{padding:7px 5px;min-height:42px;font:600 12px/1.4 Batang,serif;border-top:2px solid #717866;background:#f4eedb}.empty{opacity:.45}.edition{background:#f3ecd8;color:#232a21;padding:clamp(18px,4vw,42px)}.edition h2{font:900 clamp(32px,6vw,62px) Batang,serif;border-bottom:4px double;padding-bottom:7px}.edition article{padding:12px 0;border-bottom:1px solid #b4b19b}.edition article p{color:#5e6256}.edition.lit{background:#fff6d2}.trace{color:#884b30}.edition .actions{margin:16px 0}.endnote{margin-top:16px}.caption{font-size:13px}[hidden]{display:none!important}@media(max-width:520px){.ledger{grid-template-columns:repeat(2,1fr)}button{font-size:13px}.tools{gap:5px}}
+</style><main><header><h1>호외!<small>야간 편집실</small></h1><a href="../../">아카이브</a></header>
+<canvas aria-label="신문 기사에 반응하는 밤거리"></canvas>
+<section class="desk" id="desk"><div class="bar"><strong>오늘의 편집 책상</strong><span id="clock"></span></div>
+<p>마감까지 18분, 지면은 여덟 칸입니다. 제보를 골라 확인하고 기사를 발행하세요.</p>
+<nav class="tools" id="tips" aria-label="받은 제보"></nav><div class="sheet"><small id="source"></small><h2 id="headline"></h2><p id="copy"></p><p id="evidence" class="trace"></p></div>
+<div class="actions"><button id="verify">발신처 확인 · 3분</button><button id="manual">직접 편집 · 3분</button><button id="ai">AI 편집 보조 · 1분</button><button id="stamp" class="stamp">발행 도장 · 1분</button></div>
+<p class="message" id="message" role="status"></p><div class="ledger" id="ledger"></div><div class="bar"><small class="caption">가상의 제보와 편집 보조기를 사용한 작품입니다.</small><button id="finish">판 마감</button></div></section>
+<section id="edition" class="edition" hidden><h2 tabindex="-1">동네 저녁신문</h2><div id="articles"></div><div class="actions"><button id="light">지면을 빛에 비추기</button><button id="again">다시 편집하기</button></div><p id="leftover" class="endnote"></p></section></main>
+<script>
+const $=id=>document.getElementById(id);
+const tips=[
+ {tab:'교통',title:'막차 승강장이 바뀝니다',from:'시내버스 배차실',raw:'야간 도로 정비로 오늘 마지막 버스 두 대는 시장 앞 대신 약국 건너편에 정차합니다.',proof:'배차실 통화 기록과 정류장 공지의 정차 위치가 일치합니다.',short:'오늘 막차는 약국 건너편에서',effect:'사람들이 새 정류장으로 건너갑니다.'},
+ {tab:'동네 축제',title:'골목에 작은 등불을 답니다',from:'시장 상인회',raw:'토요일 저녁, 상점 열두 곳이 처마에 종이등을 답니다. 상인회 사진 한 장이 함께 왔습니다.',proof:'상인회가 행사 일정과 사진 한 장을 확인했습니다.',short:'토요일 시장에 등불 열두 개',variants:['토요일 시장에 등불 열두 개','밤골목 밝힐 종이등','상점 열두 곳의 저녁','등불 아래 주말 산책','처마마다 켜지는 축제','시장 야경을 만나는 날'],effect:'같은 등불 소식이 거리의 게시판에 붙습니다.'},
+ {tab:'분실물',title:'왼쪽 보청기를 보관하고 있습니다',from:'유실물 보관소',raw:'오늘 시장 입구에서 주운 보청기입니다. 연두색 천 주머니에 들어 있습니다.',proof:'보관소 직원이 물건과 주머니의 특징을 확인했습니다.',short:'연두색 주머니 주인을 찾습니다',effect:'가판대 앞에 서 있던 사람이 보관소로 향합니다.'},
+ {tab:'장학금',title:'장학금 접수처가 바뀌었다는 안내',from:'학교 장학 담당 명의',raw:'마감 전 새 접수처를 이용해 달라는 안내입니다. 학교 이름과 직인이 인쇄돼 있습니다.',proof:'학교 대표 번호로 확인했습니다. 학교가 보낸 공지가 아니며 기존 접수처가 맞습니다.',short:'장학금 새 접수처 안내',correct:'학교 “장학금 접수처 변경 없어”',effect:'독자들이 장학금 공지를 읽습니다.'}
+];
+let time,selected,pages,states,closed,lit,notice;
+function start(){
+ positions=[.18,.21,.24,.77,.79,.83];time=18;selected=0;pages=[];states=tips.map(()=>({verified:false,draft:[],printed:false}));closed=false;lit=false;notice='';
+ $('edition').hidden=true;$('desk').hidden=false;render();
+}
+function render(){
+ const item=tips[selected],s=states[selected];
+ $('clock').textContent='남은 '+time+'분 · 지면 '+pages.length+'/8';
+ $('tips').replaceChildren(...tips.map((t,i)=>{const b=document.createElement('button');b.textContent=t.tab+(states[i].printed?' ✓':'');b.setAttribute('aria-pressed',i===selected);b.onclick=()=>{selected=i;notice='';render()};return b}));
+ $('source').textContent=item.from;$('headline').textContent=item.title;$('copy').textContent=item.raw;$('evidence').textContent=s.verified?item.proof:'';
+ $('verify').disabled=s.verified||s.printed||time<3;$('manual').disabled=s.printed||time<3;$('ai').disabled=s.printed||time<1;
+ $('stamp').disabled=s.printed||!s.draft.length||time<1;
+ $('message').textContent=notice||(s.draft.length?'조판 대기 · '+s.draft.join(' / '):'');
+ $('ledger').replaceChildren(...Array.from({length:8},(_,i)=>{const b=document.createElement('div');b.className='slot'+(pages[i]?'':' empty');b.textContent=(i+1)+'　'+(pages[i]?.title||'빈 지면');return b}));
+}
+function action(type){
+ if(closed)return;
+ const item=tips[selected],s=states[selected],cost=(type==='verify'||type==='manual')?3:1;
+ if(s.printed||time<cost||(type==='verify'&&s.verified)||(type==='stamp'&&!s.draft.length))return;
+ time-=cost;
+ if(type==='verify'){s.verified=true;if(item.correct)s.draft=[];notice=item.correct?'새 확인 내용을 바탕으로 다시 편집하세요.':'출처를 확인했습니다.'}
+ if(type==='ai'||type==='manual'){
+ s.draft=type==='ai'&&item.variants?item.variants.slice(0,8-pages.length):[(s.verified&&item.correct)||item.short];
+ notice='조판 대기 · '+s.draft.join(' / ')+(s.draft.length>1?' · 직접 편집하면 한 칸으로 줄입니다.':'');
+ }
+ if(type==='stamp'){for(const title of s.draft.slice(0,8-pages.length))pages.push({title,id:selected,verified:s.verified});s.printed=true;notice=item.effect}
+ render();if(time===0||pages.length===8)finish();
+}
+function finish(){
+ closed=true;$('desk').hidden=true;$('edition').hidden=false;showEdition();$('edition').querySelector('h2').focus();
+}
+function showEdition(){
+ $('edition').classList.toggle('lit',lit);$('light').setAttribute('aria-pressed',lit);$('light').textContent=lit?'앞면 보기':'지면을 빛에 비추기';
+ $('articles').replaceChildren(...pages.map((p,i)=>{const a=document.createElement('article'),h=document.createElement('h3');h.textContent=p.title;a.append(h);
+ if(lit){const back=document.createElement('p');const siblings=pages.filter(x=>x.id===p.id).length;back.textContent='원본 제보 '+(p.id+1)+' · '+tips[p.id].from+' · '+(p.verified?tips[p.id].proof:'별도 확인 없이 발행')+(siblings>1?' · 같은 제보에서 '+siblings+'개 제목':'');a.append(back)}return a}));
+ const missed=tips.filter((_,i)=>!states[i].printed).map(t=>t.title);
+ $('leftover').textContent=(pages.length?'':'오늘 신문은 빈 지면으로 남았습니다. ')+(missed.length?'책상에 남은 제보　'+missed.join(' / '):'모든 제보가 지면에 실렸습니다.');
+}
+for(const id of ['verify','manual','ai','stamp'])$(id).onclick=()=>action(id);
+$('finish').onclick=finish;$('again').onclick=start;$('light').onclick=()=>{lit=!lit;showEdition()};
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+let width,height,positions=[.18,.21,.24,.77,.79,.83],last=0;
+function resize(){const b=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);width=b.width;height=b.height;canvas.width=b.width*d;canvas.height=b.height*d;ctx.setTransform(d,0,0,d,0,0)}
+new ResizeObserver(resize).observe(canvas);resize();
+function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+function city(ms){
+ const dt=Math.min(.05,(ms-last)/1000);last=ms;
+ const grad=ctx.createLinearGradient(0,0,0,height);grad.addColorStop(0,'#243942');grad.addColorStop(1,'#b58d72');rect(0,0,width,height,grad);
+ const ground=height*.77;
+ for(let i=0;i<16;i++){const x=i*width/15,bw=width/15-2,bh=(.18+Math.abs(Math.sin(i*3.7))*.3)*height;rect(x,ground-bh,bw,bh,i%2?'#354348':'#455151');
+ for(let k=0;k<6;k++)if((i+k)%3)rect(x+3+(k%3)*bw*.28,ground-bh+6+Math.floor(k/3)*10,bw*.12,4,'#d3af79');}
+ rect(0,ground,width,height-ground,'#424745');rect(0,ground+7,width,2,'#99927a');
+ const safe=pages.some(p=>p.id===3&&p.verified),fake=states[3].printed&&!safe;
+ const boards=pages.slice(-6);
+ for(let i=0;i<boards.length;i++){const x=(.04+i*.155)*width;rect(x,ground-26,width*.14,22,boards[i].id===1?'#e8b76e':'#d9d2b5');ctx.save();ctx.beginPath();ctx.rect(x,ground-26,width*.14,22);ctx.clip();ctx.fillStyle='#38382d';ctx.font='bold 10px sans-serif';ctx.fillText(boards[i].title,x+3,ground-12);ctx.restore()}
+ positions.forEach((p,i)=>{const target=i<3?(states[0].printed ? .51:.18)+i*.021:i===3&&states[2].printed ? .34:i>=4&&fake ? .87+(i-4)*.022:.77+(i-3)*.029;positions[i]+=Math.sign(target-p)*Math.min(Math.abs(target-p),dt*.065);const x=positions[i]*width,y=ground+5;rect(x,y-7,4,6,'#252e2b');rect(x+.6,y-11,3,3,'#d7b691');rect(x,y,1,3,'#202921');rect(x+3,y,1,3,'#202921')});
+ requestAnimationFrame(city);
+}
+start();requestAnimationFrame(city);
+</script></html>
